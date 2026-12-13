@@ -635,6 +635,150 @@
     #photoInput {
       display: none;
     }
+
+    /* Watch Video Instructions Button */
+    .btn-video {
+      margin-top: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(252, 211, 77, 0.45);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(234, 88, 12, 0.24));
+      color: var(--amber-light);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-video:hover {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.36), rgba(234, 88, 12, 0.36));
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.22);
+    }
+
+    .btn-video:active {
+      transform: scale(0.98);
+    }
+
+    /* Instructional Video Modal */
+    .video-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(2, 6, 23, 0.88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .video-modal.open {
+      display: flex;
+    }
+
+    .video-shell {
+      width: 100%;
+      max-width: 860px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(252, 211, 77, 0.32);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+    }
+
+    .video-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 23, 35, 0.85);
+    }
+
+    .video-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--amber-light);
+    }
+
+    .video-close-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .video-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #020617;
+      overflow: hidden;
+    }
+
+    .video-stage canvas,
+    .video-stage video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .video-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(15, 23, 35, 0.95);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .vctrl-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .vctrl-btn.primary {
+      background: linear-gradient(135deg, var(--amber), var(--ember));
+      border-color: transparent;
+      color: #0f172a;
+    }
+
+    .video-scrubber {
+      flex: 1 1 160px;
+      accent-color: #f59e0b;
+      cursor: pointer;
+    }
+
+    .video-time {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 72px;
+      text-align: right;
+    }
   </style>
 </head>
 <body>
@@ -751,6 +895,7 @@
         <div id="gameTitle" class="game-title">#1 Cup Stack Attack</div>
         <div id="gameGear" class="game-gear">🎒 Gear: 15 Plastic Cups (1 differently colored)</div>
         <div id="gameDesc" class="game-desc"></div>
+        <button id="watchVideoBtn" class="btn-video" type="button" style="display:none;">🎬 Watch Video Instructions</button>
       </div>
     </section>
 
@@ -811,6 +956,27 @@
     </div>
   </div>
 
+  <!-- Instructional Video Modal -->
+  <div id="videoModal" class="video-modal" role="dialog" aria-modal="true" aria-labelledby="videoModalTitle">
+    <div class="video-shell">
+      <div class="video-header">
+        <div id="videoModalTitle" class="video-title">🎬 #1 Cup Stack Attack — How to Play</div>
+        <button id="closeVideoBtn" class="video-close-btn" type="button" aria-label="Close video">✕</button>
+      </div>
+      <div class="video-stage">
+        <video id="gameVideoEl" controls playsinline style="display:none;"></video>
+        <canvas id="gameVideoCanvas" width="960" height="540"></canvas>
+      </div>
+      <div id="videoControlsBar" class="video-controls">
+        <button id="videoPlayPauseBtn" class="vctrl-btn primary" type="button">⏸️ Pause</button>
+        <button id="videoReplayBtn" class="vctrl-btn" type="button">🔄 Replay</button>
+        <input id="videoScrubber" class="video-scrubber" type="range" min="0" max="18" step="0.05" value="0" aria-label="Video progress" />
+        <span id="videoTimeLabel" class="video-time">0:00 / 0:18</span>
+        <button id="videoVoiceBtn" class="vctrl-btn" type="button">🔊 Voice On</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Box -->
   <div id="toast" class="toast"></div>
 
@@ -825,7 +991,13 @@
         title: "Cup Stack Attack",
         gear: "15 Plastic Cups (1 differently colored)",
         desc: "Start with a stack of 15 cups with 1 differently colored cup at the bottom. Move cups one by one from the top to the bottom until the colored cup cycles all the way to the top and back to the bottom.",
-        spoken: "Game 1: Cup Stack Attack! Start with a stack of 15 plastic cups, with one differently colored cup at the bottom. Move the cups one by one from the top to the bottom until the colored cup cycles all the way to the top and back to the bottom. You have 60 seconds."
+        spoken: "Game 1: Cup Stack Attack! Start with a stack of 15 plastic cups, with one differently colored cup at the bottom. Move the cups one by one from the top to the bottom until the colored cup cycles all the way to the top and back to the bottom. You have 60 seconds.",
+        video: {
+          type: "animated-cup-stack",
+          bgImage: "assets/drakensberg-camp.jpg",
+          mp4Src: null,
+          duration: 18
+        }
       },
       {
         id: 2,
@@ -1053,6 +1225,18 @@
     const playerList = document.getElementById("playerList");
     const clearScoresBtn = document.getElementById("clearScoresBtn");
     const toastEl = document.getElementById("toast");
+    const watchVideoBtn = document.getElementById("watchVideoBtn");
+    const videoModal = document.getElementById("videoModal");
+    const videoModalTitle = document.getElementById("videoModalTitle");
+    const closeVideoBtn = document.getElementById("closeVideoBtn");
+    const gameVideoEl = document.getElementById("gameVideoEl");
+    const gameVideoCanvas = document.getElementById("gameVideoCanvas");
+    const videoControlsBar = document.getElementById("videoControlsBar");
+    const videoPlayPauseBtn = document.getElementById("videoPlayPauseBtn");
+    const videoReplayBtn = document.getElementById("videoReplayBtn");
+    const videoScrubber = document.getElementById("videoScrubber");
+    const videoTimeLabel = document.getElementById("videoTimeLabel");
+    const videoVoiceBtn = document.getElementById("videoVoiceBtn");
 
     // Circular progress ring geometry
     const RADIUS = 96;
@@ -1770,6 +1954,7 @@
       gameTitle.textContent = `#${g.id} ${g.title}`;
       gameGear.textContent = `🎒 Gear: ${g.gear}`;
       gameDesc.textContent = g.desc;
+      watchVideoBtn.style.display = g.video ? "inline-flex" : "none";
       resetTimer();
     }
 
@@ -2009,6 +2194,504 @@
       saveScores();
       renderPlayers();
       showToast("All camp scores reset to 0");
+    });
+
+    // =========================================================================
+    // 7B. INSTRUCTIONAL VIDEO PLAYER (DRAKENSBERG CAMPING DEMO + MP4 SUPPORT)
+    // =========================================================================
+    const videoCtx = gameVideoCanvas.getContext("2d");
+    const drakensbergBgImg = new Image();
+    let drakensbergBgReady = false;
+    drakensbergBgImg.onload = () => { drakensbergBgReady = true; };
+    drakensbergBgImg.src = "assets/drakensberg-camp.jpg";
+
+    let videoPlaying = false;
+    let videoVoiceEnabled = true;
+    let videoElapsed = 0;
+    let videoDuration = 18;
+    let videoLastTs = null;
+    let videoRafId = null;
+    let videoSpokenStage = -1;
+
+    const CUP_VIDEO_NARRATION = [
+      { at: 0.25, text: "Game 1: Cup Stack Attack! Start with a stack of 15 plastic cups, with one red cup at the very bottom." },
+      { at: 4.50, text: "Move cups one by one from the top of the stack straight down to the bottom, working as fast as you can!" },
+      { at: 10.60, text: "Keep going until the red cup reaches the very top, then move it all the way back to the bottom!" },
+      { at: 14.80, text: "Complete the full cycle within 60 seconds to win! Good luck, campers!" }
+    ];
+
+    function formatVideoTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${r < 10 ? "0" : ""}${r}`;
+    }
+
+    function updateVideoTimeUI() {
+      videoScrubber.value = videoElapsed.toFixed(2);
+      videoTimeLabel.textContent = `${formatVideoTime(videoElapsed)} / ${formatVideoTime(videoDuration)}`;
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function drawPlasticCup(ctx, cx, bottomY, isTarget, scale = 1, alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, bottomY);
+      ctx.scale(scale, scale);
+
+      const topW = 92;
+      const botW = 64;
+      const h = 44;
+
+      // Cup body (tapered trapezoid)
+      const grad = ctx.createLinearGradient(-topW / 2, 0, topW / 2, 0);
+      if (isTarget) {
+        grad.addColorStop(0, "#b91c1c");
+        grad.addColorStop(0.32, "#ef4444");
+        grad.addColorStop(0.62, "#f87171");
+        grad.addColorStop(1, "#991b1b");
+      } else {
+        grad.addColorStop(0, "#cbd5e1");
+        grad.addColorStop(0.32, "#f8fafc");
+        grad.addColorStop(0.65, "#ffffff");
+        grad.addColorStop(1, "#94a3b8");
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(-topW / 2, -h);
+      ctx.lineTo(topW / 2, -h);
+      ctx.lineTo(botW / 2, 0);
+      ctx.lineTo(-botW / 2, 0);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = isTarget ? "#fecaca" : "rgba(15, 23, 42, 0.35)";
+      ctx.stroke();
+
+      // Rolled cup lip rim
+      drawRoundedRect(ctx, -topW / 2 - 4, -h - 6, topW + 8, 9, 4.5);
+      ctx.fillStyle = isTarget ? "#fef08a" : "#f59e0b";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Star marker on the target colored cup
+      if (isTarget) {
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "bold 17px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("★", 0, -h * 0.45);
+      }
+
+      ctx.restore();
+    }
+
+    function renderCupStackVideoFrame(t) {
+      const ctx = videoCtx;
+      const W = gameVideoCanvas.width;
+      const H = gameVideoCanvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // 1. Drakensberg Camping Photo Background with gentle Ken Burns zoom
+      const zoom = 1.0 + (t / videoDuration) * 0.06;
+      if (drakensbergBgReady) {
+        const iw = W * zoom;
+        const ih = H * zoom;
+        const ix = (W - iw) / 2;
+        const iy = (H - ih) / 2;
+        ctx.drawImage(drakensbergBgImg, ix, iy, iw, ih);
+      } else {
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0, "#1e293b");
+        bgGrad.addColorStop(1, "#0f172a");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Soft cinematic vignette & lower-third scrim for crisp legibility
+      const scrim = ctx.createLinearGradient(0, 0, 0, H);
+      scrim.addColorStop(0, "rgba(15, 23, 42, 0.48)");
+      scrim.addColorStop(0.32, "rgba(15, 23, 42, 0.18)");
+      scrim.addColorStop(0.68, "rgba(15, 23, 42, 0.42)");
+      scrim.addColorStop(1, "rgba(2, 6, 23, 0.86)");
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, 0, W, H);
+
+      // Top header badges
+      drawRoundedRect(ctx, 24, 20, 320, 38, 19);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(252, 211, 77, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#fcd34d";
+      ctx.font = "800 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("⛰️ ATKV DRAKENSVILLE • #1 CUP STACK ATTACK", 38, 39);
+
+      // Top-right 60s pill
+      const pulse = t > 14.5 ? 1 + Math.sin(t * 10) * 0.05 : 1;
+      ctx.save();
+      ctx.translate(W - 96, 39);
+      ctx.scale(pulse, pulse);
+      drawRoundedRect(ctx, -72, -19, 144, 38, 19);
+      ctx.fillStyle = t > 14.5 ? "rgba(234, 88, 12, 0.9)" : "rgba(15, 23, 42, 0.78)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(252, 211, 77, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("⏱️ 60 SECONDS", 0, 1);
+      ctx.restore();
+
+      // Stage spotlight panel over camp table
+      drawRoundedRect(ctx, 220, 78, 520, 342, 24);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.62)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Camp table surface highlight inside spotlight
+      ctx.fillStyle = "rgba(245, 158, 11, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(455, 392, 130, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Compute 15-cup stack state across the 4 instructional scenes
+      const totalCups = 15;
+      const stepY = 14.5;
+      const baseX = 435;
+      const baseY = 390;
+
+      // Determine how many cups have been cycled from top -> bottom
+      // targetIdx: 0 = very bottom, 14 = very top
+      let targetIdx = 0;
+      let movingCupProgress = -1; // 0..1 when a cup is mid-air arcing from top to bottom
+      let movingCupIsTarget = false;
+      let cycledCount = 0;
+
+      if (t < 4.0) {
+        // Scene 1: Setup — cups drop neatly into place
+        targetIdx = 0;
+      } else if (t < 10.5) {
+        // Scene 2: Rapid demonstration of moving top cups to bottom (cycles 0 -> 13)
+        const localT = t - 4.0;
+        const cycleDur = 0.46;
+        const cycleNum = Math.floor(localT / cycleDur);
+        const frac = (localT % cycleDur) / cycleDur;
+        cycledCount = Math.min(13, cycleNum);
+        targetIdx = Math.min(13, cycleNum);
+        if (cycleNum < 14) {
+          movingCupProgress = frac;
+          movingCupIsTarget = false;
+        }
+      } else if (t < 14.5) {
+        // Scene 3: Red cup hits the TOP (index 14), pauses to celebrate, then arcs to bottom!
+        const localT = t - 10.5;
+        if (localT < 1.3) {
+          targetIdx = 14;
+          cycledCount = 14;
+        } else if (localT < 2.8) {
+          // Red cup itself arcs from top -> bottom
+          targetIdx = -1; // hidden from static stack while flying
+          movingCupProgress = (localT - 1.3) / 1.5;
+          movingCupIsTarget = true;
+          cycledCount = 14;
+        } else {
+          targetIdx = 0;
+          cycledCount = 15;
+        }
+      } else {
+        // Scene 4: Victory state
+        targetIdx = 0;
+        cycledCount = 15;
+      }
+
+      // Draw the static stack from bottom (i = 0) to top (i = totalCups - 1)
+      const visibleCount = movingCupProgress >= 0 ? totalCups - 1 : totalCups;
+      for (let i = 0; i < visibleCount; i++) {
+        let dropOffset = 0;
+        if (t < 1.8) {
+          const appearAt = i * 0.08;
+          const p = Math.max(0, Math.min(1, (t - appearAt) / 0.35));
+          dropOffset = -(1 - p) * 160;
+          if (t < appearAt) continue;
+        }
+        const y = baseY - i * stepY + dropOffset;
+        const isTarget = (i === targetIdx);
+        drawPlasticCup(ctx, baseX, y, isTarget, 1, 1);
+      }
+
+      // Draw the flying cup arcing from top of stack -> around right -> bottom of stack
+      if (movingCupProgress >= 0) {
+        const p = movingCupProgress;
+        const startX = baseX;
+        const startY = baseY - (totalCups - 1) * stepY - 12;
+        const endX = baseX;
+        const endY = baseY + 4;
+        // Smooth cubic-like arc out to the right
+        const arcX = startX + Math.sin(p * Math.PI) * 175;
+        const arcY = startY + (endY - startY) * (p * p * (3 - 2 * p)) - Math.sin(p * Math.PI) * 35;
+        drawPlasticCup(ctx, arcX, arcY, movingCupIsTarget, 1.04, 1);
+
+        // Motion arrow trail
+        ctx.save();
+        ctx.strokeStyle = movingCupIsTarget ? "rgba(254, 240, 138, 0.85)" : "rgba(252, 211, 77, 0.65)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(baseX + 55, startY - 22);
+        ctx.quadraticCurveTo(baseX + 215, (startY + endY) / 2, baseX + 55, endY - 16);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Callouts & Side Annotations inside spotlight
+      ctx.textAlign = "left";
+      if (t < 4.0) {
+        // Arrow pointing to bottom red cup
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(525, 372);
+        ctx.lineTo(492, 372);
+        ctx.stroke();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.moveTo(486, 372);
+        ctx.lineTo(498, 365);
+        ctx.lineTo(498, 379);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.font = "800 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText("1 COLORED CUP", 535, 366);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText("Starts at the bottom", 535, 388);
+
+        ctx.fillStyle = "#fcd34d";
+        ctx.font = "800 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText("15 CUPS TOTAL", 248, 150);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText("Stacked tightly", 248, 172);
+      } else if (t < 10.5) {
+        ctx.fillStyle = "#fcd34d";
+        ctx.font = "800 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText("TOP → BOTTOM", 552, 180);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText("One cup at a time!", 552, 204);
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "800 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText(`Cycled: ${cycledCount} / 15`, 552, 236);
+      } else if (t < 14.5) {
+        const isAtTop = (t - 10.5) < 1.3;
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "800 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText(isAtTop ? "★ TOP REACHED!" : "★ BACK TO BOTTOM!", 535, 195);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "600 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText(isAtTop ? "Now move it to the bottom" : "Full cycle complete!", 535, 220);
+      } else {
+        // Confetti burst + Win check
+        for (let c = 0; c < 26; c++) {
+          const angle = (c / 26) * Math.PI * 2 + (t - 14.5) * 0.9;
+          const dist = 40 + ((t - 14.5) * 65 + c * 11) % 160;
+          const px = baseX + Math.cos(angle) * dist;
+          const py = 250 + Math.sin(angle) * dist * 0.65;
+          ctx.fillStyle = ["#fcd34d", "#ef4444", "#22c55e", "#38bdf8", "#f97316"][c % 5];
+          ctx.fillRect(px, py, 7, 7);
+        }
+        ctx.fillStyle = "#4ade80";
+        ctx.font = "900 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText("✓ CHALLENGE WON!", 512, 220);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "600 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.fillText("Beat the 60s camp clock!", 512, 248);
+      }
+
+      // 4. Lower-Third TV Subtitle Caption Bar
+      let stepLabel = "STEP 1 OF 3";
+      let captionText = "Start with 15 cups — 1 colored cup at the very bottom.";
+      if (t >= 4.0 && t < 10.5) {
+        stepLabel = "STEP 2 OF 3";
+        captionText = "Move cups one by one from the TOP down to the BOTTOM.";
+      } else if (t >= 10.5 && t < 14.5) {
+        stepLabel = "STEP 3 OF 3";
+        captionText = "Cycle the colored cup to the TOP and all the way back to the BOTTOM!";
+      } else if (t >= 14.5) {
+        stepLabel = "READY TO PLAY!";
+        captionText = "Finish the full cycle before the 60-second buzzer sounds!";
+      }
+
+      drawRoundedRect(ctx, 48, 438, W - 96, 80, 16);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(252, 211, 77, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "900 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(stepLabel, W / 2, 460);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+      ctx.fillText(captionText, W / 2, 492);
+    }
+
+    function videoTick(ts) {
+      if (!videoPlaying) return;
+      if (videoLastTs === null) videoLastTs = ts;
+      const dt = Math.min(0.1, (ts - videoLastTs) / 1000);
+      videoLastTs = ts;
+      videoElapsed += dt;
+
+      // Trigger synchronized voiceover cue points
+      if (videoVoiceEnabled && soundEnabled) {
+        for (let i = 0; i < CUP_VIDEO_NARRATION.length; i++) {
+          if (videoElapsed >= CUP_VIDEO_NARRATION[i].at && videoSpokenStage < i) {
+            videoSpokenStage = i;
+            speak(CUP_VIDEO_NARRATION[i].text, null, 1.04);
+          }
+        }
+      }
+
+      if (videoElapsed >= videoDuration) {
+        videoElapsed = videoDuration;
+        videoPlaying = false;
+        videoPlayPauseBtn.textContent = "▶️ Play";
+        renderCupStackVideoFrame(videoElapsed);
+        updateVideoTimeUI();
+        return;
+      }
+
+      renderCupStackVideoFrame(videoElapsed);
+      updateVideoTimeUI();
+      videoRafId = requestAnimationFrame(videoTick);
+    }
+
+    function startAnimatedVideo(resetToStart = false) {
+      if (resetToStart) {
+        videoElapsed = 0;
+        videoSpokenStage = -1;
+        cancelSpeech();
+      }
+      if (videoElapsed >= videoDuration) {
+        videoElapsed = 0;
+        videoSpokenStage = -1;
+      }
+      videoPlaying = true;
+      videoLastTs = null;
+      videoPlayPauseBtn.textContent = "⏸️ Pause";
+      cancelAnimationFrame(videoRafId);
+      videoRafId = requestAnimationFrame(videoTick);
+    }
+
+    function pauseAnimatedVideo() {
+      videoPlaying = false;
+      videoPlayPauseBtn.textContent = "▶️ Play";
+      cancelAnimationFrame(videoRafId);
+      cancelSpeech();
+    }
+
+    function openVideoModal() {
+      const g = GAMES[currentIndex];
+      if (!g || !g.video) return;
+      ensureAudio();
+      cancelSpeech();
+
+      videoModalTitle.textContent = `🎬 #${g.id} ${g.title} — How to Play`;
+      videoModal.classList.add("open");
+
+      if (g.video.mp4Src) {
+        gameVideoCanvas.style.display = "none";
+        videoControlsBar.style.display = "none";
+        gameVideoEl.style.display = "block";
+        gameVideoEl.src = g.video.mp4Src;
+        gameVideoEl.currentTime = 0;
+        gameVideoEl.play().catch(() => {});
+      } else {
+        gameVideoEl.style.display = "none";
+        gameVideoEl.pause();
+        gameVideoCanvas.style.display = "block";
+        videoControlsBar.style.display = "flex";
+        videoDuration = g.video.duration || 18;
+        videoScrubber.max = String(videoDuration);
+        startAnimatedVideo(true);
+      }
+    }
+
+    function closeVideoModal() {
+      pauseAnimatedVideo();
+      gameVideoEl.pause();
+      videoModal.classList.remove("open");
+    }
+
+    watchVideoBtn.addEventListener("click", openVideoModal);
+    closeVideoBtn.addEventListener("click", closeVideoModal);
+    videoModal.addEventListener("click", (e) => {
+      if (e.target === videoModal) closeVideoModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && videoModal.classList.contains("open")) {
+        closeVideoModal();
+      }
+    });
+
+    videoPlayPauseBtn.addEventListener("click", () => {
+      if (videoPlaying) {
+        pauseAnimatedVideo();
+      } else {
+        startAnimatedVideo(false);
+      }
+    });
+
+    videoReplayBtn.addEventListener("click", () => {
+      startAnimatedVideo(true);
+    });
+
+    videoScrubber.addEventListener("input", () => {
+      videoElapsed = parseFloat(videoScrubber.value) || 0;
+      // Reset narration stage to match scrubbed timestamp
+      videoSpokenStage = -1;
+      for (let i = 0; i < CUP_VIDEO_NARRATION.length; i++) {
+        if (videoElapsed > CUP_VIDEO_NARRATION[i].at + 0.5) {
+          videoSpokenStage = i;
+        }
+      }
+      cancelSpeech();
+      renderCupStackVideoFrame(videoElapsed);
+      updateVideoTimeUI();
+    });
+
+    videoVoiceBtn.addEventListener("click", () => {
+      videoVoiceEnabled = !videoVoiceEnabled;
+      videoVoiceBtn.textContent = videoVoiceEnabled ? "🔊 Voice On" : "🔇 Voice Off";
+      if (!videoVoiceEnabled) cancelSpeech();
     });
 
     // =========================================================================
