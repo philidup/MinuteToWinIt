@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fcd34d" />
+      <stop offset="55%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#ea580c" />
+    </linearGradient>
+  </defs>
+  <!-- Rounded badge background -->
+  <rect width="64" height="64" rx="14" fill="url(#bg)" />
+  <!-- Stopwatch crown -->
+  <rect x="26" y="5" width="12" height="4.5" rx="2" fill="url(#ring)" />
+  <rect x="30" y="9" width="4" height="4" fill="#f59e0b" />
+  <!-- Stopwatch side button -->
+  <rect x="48" y="13" width="5" height="3.5" rx="1.5" transform="rotate(42 50.5 14.75)" fill="#f59e0b" />
+  <!-- Outer glowing ring -->
+  <circle cx="32" cy="35" r="21" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="5" />
+  <circle cx="32" cy="35" r="21" fill="none" stroke="url(#ring)" stroke-width="5" stroke-linecap="round" stroke-dasharray="105 30" transform="rotate(-90 32 35)" />
+  <!-- Bold 60 seconds label -->
+  <text x="32" y="42" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="800" font-size="21" fill="#f8fafc" letter-spacing="-0.5">60</text>
+</svg>
