@@ -997,6 +997,7 @@
     let soundEnabled = true;
     let audioCtx = null;
     let noiseBuffer = null;
+    let reverbBuffer = null;
     let wakeLock = null;
 
     // Speech state (kept globally to prevent mobile browser garbage-collection cutoffs)
@@ -1071,13 +1072,29 @@
       if (audioCtx && audioCtx.state === "suspended") {
         audioCtx.resume();
       }
-      // Pre-generate a short white-noise buffer for percussive clock clicks
+      // Pre-generate a short white-noise buffer for percussive clock clicks & buzzer transient
       if (audioCtx && !noiseBuffer) {
         const len = Math.floor(audioCtx.sampleRate * 0.04);
         noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
         for (let i = 0; i < len; i++) {
           data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        }
+      }
+      // Pre-generate a short stereo studio/arena reverb impulse for the buzzer tail
+      if (audioCtx && !reverbBuffer) {
+        const sr = audioCtx.sampleRate;
+        const len = Math.floor(sr * 0.72);
+        reverbBuffer = audioCtx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = reverbBuffer.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            // Gentle one-pole lowpass damping for natural TV studio acoustics
+            lp = lp * 0.62 + white * 0.38;
+            data[i] = lp * Math.pow(1 - i / len, 2.4);
+          }
         }
       }
     }
@@ -1169,25 +1186,26 @@
     }
 
     /**
-     * Warm waveshaper distortion curve for brassy/metallic TV klaxon character.
+     * Asymmetric hard-clipping distortion curve for raw electromagnetic arena buzzer grit.
      */
-    function makeKlaxonDistortionCurve(amount = 28) {
+    function makeBuzzerDistortionCurve(drive = 45) {
       const samples = 44100;
       const curve = new Float32Array(samples);
-      const deg = Math.PI / 180;
       for (let i = 0; i < samples; i++) {
         const x = (i * 2) / samples - 1;
-        curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+        // Slight asymmetry produces both even and odd horn/solenoid harmonics
+        const biased = x + 0.08;
+        curve[i] = Math.tanh(biased * (drive * 0.14)) - Math.tanh(0.08 * (drive * 0.14));
       }
       return curve;
     }
 
     /**
-     * Authentic Minute to Win It-style "TIME'S UP!" Klaxon / Game-Show Alarm:
-     * Three punchy, brassy electronic horn blasts (BWAH - BWAH - BWAAAAAAH!)
-     * using detuned sawtooth + square oscillators in a dissonant tritone/minor-2nd
-     * cluster + deep sub-bass punch through a waveshaper, resonant lowpass sweep,
-     * and dynamics compressor.
+     * Authentic Minute to Win It TV Game-Show / Sports Arena Buzzer:
+     * Single, jarring, continuous 1.40-second electromagnetic horn-buzzer blast
+     * with instantaneous attack, 60 Hz mechanical diaphragm AM/FM rattle,
+     * dissonant dual-horn frequency stack, resonant horn formant EQ,
+     * asymmetric overdrive, and abrupt cutoff into a brief studio/arena reverb tail.
      */
     function playMinuteToWinItAlarm() {
       if (!soundEnabled) return;
@@ -1195,100 +1213,155 @@
       if (!audioCtx) return;
 
       const now = audioCtx.currentTime;
+      const dur = 1.40;
+      const tEnd = now + dur;
 
-      // Master compressor to keep the horn loud, punchy, and clip-free on mobile speakers
+      // Master brickwall-style compressor so the buzzer slams hard without clipping
       const compressor = audioCtx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-16, now);
-      compressor.knee.setValueAtTime(12, now);
-      compressor.ratio.setValueAtTime(8, now);
-      compressor.attack.setValueAtTime(0.003, now);
-      compressor.release.setValueAtTime(0.18, now);
+      compressor.threshold.setValueAtTime(-14, now);
+      compressor.knee.setValueAtTime(8, now);
+      compressor.ratio.setValueAtTime(12, now);
+      compressor.attack.setValueAtTime(0.002, now);
+      compressor.release.setValueAtTime(0.14, now);
 
       const masterGain = audioCtx.createGain();
-      masterGain.gain.setValueAtTime(0.55, now);
+      masterGain.gain.setValueAtTime(0.68, now);
 
       compressor.connect(masterGain);
       masterGain.connect(audioCtx.destination);
 
-      // Waveshaper for metallic TV klaxon grit
+      // Dry + Arena/Studio Reverb parallel bus
+      const dryGain = audioCtx.createGain();
+      dryGain.gain.setValueAtTime(0.92, now);
+      dryGain.connect(compressor);
+
+      const wetGain = audioCtx.createGain();
+      wetGain.gain.setValueAtTime(0.36, now);
+      if (reverbBuffer) {
+        const convolver = audioCtx.createConvolver();
+        convolver.buffer = reverbBuffer;
+        const reverbFilter = audioCtx.createBiquadFilter();
+        reverbFilter.type = "bandpass";
+        reverbFilter.frequency.setValueAtTime(1200, now);
+        reverbFilter.Q.setValueAtTime(0.65, now);
+        wetGain.connect(convolver);
+        convolver.connect(reverbFilter);
+        reverbFilter.connect(compressor);
+      }
+
+      // Horn speaker formant EQ: cuts muddy sub-rumble, boosts nasal arena mids & bite
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(95, now);
+
+      const formantLow = audioCtx.createBiquadFilter();
+      formantLow.type = "peaking";
+      formantLow.frequency.setValueAtTime(780, now);
+      formantLow.Q.setValueAtTime(1.5, now);
+      formantLow.gain.setValueAtTime(7.5, now);
+
+      const formantHigh = audioCtx.createBiquadFilter();
+      formantHigh.type = "peaking";
+      formantHigh.frequency.setValueAtTime(1950, now);
+      formantHigh.Q.setValueAtTime(1.8, now);
+      formantHigh.gain.setValueAtTime(6.0, now);
+
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(4200, now);
+      lp.Q.setValueAtTime(1.0, now);
+
+      // Waveshaper for raw metallic buzzer saturation
       const shaper = audioCtx.createWaveShaper();
-      shaper.curve = makeKlaxonDistortionCurve(26);
+      shaper.curve = makeBuzzerDistortionCurve(48);
       shaper.oversample = "2x";
-      shaper.connect(compressor);
 
-      // 3-blast pattern: two short staccato blasts + one long dramatic sustaining blast
-      const blasts = [
-        { start: 0.00, dur: 0.22, pitchDrop: false },
-        { start: 0.29, dur: 0.22, pitchDrop: false },
-        { start: 0.58, dur: 0.92, pitchDrop: true }
+      // Main buzzer envelope: instantaneous 4ms slam, steady sustain, abrupt 18ms cutoff
+      const envGain = audioCtx.createGain();
+      envGain.gain.setValueAtTime(0.001, now);
+      envGain.gain.linearRampToValueAtTime(1.0, now + 0.004);
+      envGain.gain.setValueAtTime(1.0, tEnd - 0.018);
+      envGain.gain.exponentialRampToValueAtTime(0.0008, tEnd);
+
+      // 60 Hz mechanical diaphragm AM rattle (gives authentic electric buzzer roughness)
+      const amGain = audioCtx.createGain();
+      amGain.gain.setValueAtTime(0.84, now);
+      const amLfo = audioCtx.createOscillator();
+      const amDepth = audioCtx.createGain();
+      amLfo.type = "sawtooth";
+      amLfo.frequency.setValueAtTime(58.5, now);
+      amDepth.gain.setValueAtTime(0.18, now);
+      amLfo.connect(amDepth);
+      amDepth.connect(amGain.gain);
+      amLfo.start(now);
+      amLfo.stop(tEnd + 0.03);
+
+      // Signal chain: Oscillators -> shaper -> EQ -> AM rattle -> Envelope -> Dry + Reverb
+      shaper.connect(hp);
+      hp.connect(formantLow);
+      formantLow.connect(formantHigh);
+      formantHigh.connect(lp);
+      lp.connect(amGain);
+      amGain.connect(envGain);
+      envGain.connect(dryGain);
+      envGain.connect(wetGain);
+
+      // FM rattle modulator for metallic buzzer rasp
+      const fmOsc = audioCtx.createOscillator();
+      const fmGain = audioCtx.createGain();
+      fmOsc.type = "square";
+      fmOsc.frequency.setValueAtTime(118, now);
+      fmGain.gain.setValueAtTime(14, now);
+      fmOsc.connect(fmGain);
+      fmOsc.start(now);
+      fmOsc.stop(tEnd + 0.03);
+
+      // Dissonant arena horn + solenoid buzzer oscillator stack (tight minor-2nd & tritone beating)
+      const voices = [
+        { freq: 116.54, type: "sawtooth", detune: -4, gain: 0.30, fm: true  },
+        { freq: 120.00, type: "square",   detune: +3, gain: 0.24, fm: false },
+        { freq: 155.56, type: "sawtooth", detune: -6, gain: 0.26, fm: true  },
+        { freq: 164.81, type: "square",   detune: +5, gain: 0.24, fm: false },
+        { freq: 233.08, type: "sawtooth", detune: +4, gain: 0.22, fm: true  },
+        { freq: 246.94, type: "square",   detune: -5, gain: 0.20, fm: false },
+        { freq: 311.13, type: "sawtooth", detune: -3, gain: 0.16, fm: false },
+        { freq: 329.63, type: "square",   detune: +6, gain: 0.14, fm: false }
       ];
 
-      // Dissonant tritone + minor-second klaxon cluster (D3, G#3, D4, D#4)
-      const cluster = [
-        { freq: 146.83, type: "sawtooth", detune: -6, gain: 0.28 },
-        { freq: 207.65, type: "square",   detune: +5, gain: 0.22 },
-        { freq: 293.66, type: "sawtooth", detune: +7, gain: 0.24 },
-        { freq: 311.13, type: "square",   detune: -5, gain: 0.20 }
-      ];
-
-      blasts.forEach(({ start, dur, pitchDrop }) => {
-        const t0 = now + start;
-        const tEnd = t0 + dur;
-
-        // Resonant lowpass filter sweep per blast
-        const filter = audioCtx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.Q.setValueAtTime(4.2, t0);
-        filter.frequency.setValueAtTime(2400, t0);
-        filter.frequency.exponentialRampToValueAtTime(pitchDrop ? 950 : 1600, tEnd);
-
-        const blastGain = audioCtx.createGain();
-        blastGain.gain.setValueAtTime(0.001, t0);
-        blastGain.gain.linearRampToValueAtTime(0.95, t0 + 0.015);
-        blastGain.gain.setValueAtTime(0.90, tEnd - 0.06);
-        blastGain.gain.exponentialRampToValueAtTime(0.001, tEnd);
-
-        filter.connect(blastGain);
-        blastGain.connect(shaper);
-
-        // Layered klaxon oscillators
-        cluster.forEach(voice => {
-          const osc = audioCtx.createOscillator();
-          const vg = audioCtx.createGain();
-          osc.type = voice.type;
-          osc.frequency.setValueAtTime(voice.freq, t0);
-          osc.detune.setValueAtTime(voice.detune, t0);
-
-          // Dramatic slight pitch sag on the final long blast
-          if (pitchDrop) {
-            osc.frequency.setValueAtTime(voice.freq, t0 + dur * 0.55);
-            osc.frequency.exponentialRampToValueAtTime(voice.freq * 0.90, tEnd);
-          }
-
-          vg.gain.setValueAtTime(voice.gain, t0);
-          osc.connect(vg);
-          vg.connect(filter);
-          osc.start(t0);
-          osc.stop(tEnd + 0.03);
-        });
-
-        // Deep sub-bass punch (73.42 Hz D2) straight into compressor for weight
-        const sub = audioCtx.createOscillator();
-        const subGain = audioCtx.createGain();
-        sub.type = "triangle";
-        sub.frequency.setValueAtTime(73.42, t0);
-        if (pitchDrop) {
-          sub.frequency.setValueAtTime(73.42, t0 + dur * 0.55);
-          sub.frequency.exponentialRampToValueAtTime(64.0, tEnd);
+      voices.forEach(voice => {
+        const osc = audioCtx.createOscillator();
+        const vg = audioCtx.createGain();
+        osc.type = voice.type;
+        osc.frequency.setValueAtTime(voice.freq, now);
+        osc.detune.setValueAtTime(voice.detune, now);
+        if (voice.fm) {
+          fmGain.connect(osc.frequency);
         }
-        subGain.gain.setValueAtTime(0.001, t0);
-        subGain.gain.linearRampToValueAtTime(0.42, t0 + 0.015);
-        subGain.gain.exponentialRampToValueAtTime(0.001, tEnd);
-        sub.connect(subGain);
-        subGain.connect(compressor);
-        sub.start(t0);
-        sub.stop(tEnd + 0.03);
+        vg.gain.setValueAtTime(voice.gain, now);
+        osc.connect(vg);
+        vg.connect(shaper);
+        osc.start(now);
+        osc.stop(tEnd + 0.03);
       });
+
+      // Short initial speaker-cone/air-horn slam transient
+      if (noiseBuffer) {
+        const burst = audioCtx.createBufferSource();
+        burst.buffer = noiseBuffer;
+        const burstFilter = audioCtx.createBiquadFilter();
+        burstFilter.type = "bandpass";
+        burstFilter.frequency.setValueAtTime(1400, now);
+        burstFilter.Q.setValueAtTime(0.9, now);
+        const burstGain = audioCtx.createGain();
+        burstGain.gain.setValueAtTime(0.45, now);
+        burstGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        burst.connect(burstFilter);
+        burstFilter.connect(burstGain);
+        burstGain.connect(dryGain);
+        burstGain.connect(wetGain);
+        burst.start(now);
+        burst.stop(now + 0.04);
+      }
     }
 
     // =========================================================================
