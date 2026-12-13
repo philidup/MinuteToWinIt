@@ -1001,6 +1001,9 @@
     let audioCtx = null;
     let noiseBuffer = null;
     let reverbBuffer = null;
+    let buzzerBuffer = null;
+    let buzzerLoadAttempted = false;
+    let buzzerAudioEl = null;
     let wakeLock = null;
 
     // Speech state (kept globally to prevent mobile browser garbage-collection cutoffs)
@@ -1099,6 +1102,26 @@
             data[i] = lp * Math.pow(1 - i / len, 2.4);
           }
         }
+      }
+      // Preload buzzer.mp3 into Web Audio AudioBuffer (reliable on mobile) + HTMLAudio fallback
+      if (!buzzerAudioEl) {
+        buzzerAudioEl = new Audio("buzzer.mp3");
+        buzzerAudioEl.preload = "auto";
+      }
+      if (audioCtx && !buzzerBuffer && !buzzerLoadAttempted) {
+        buzzerLoadAttempted = true;
+        fetch("buzzer.mp3")
+          .then(res => {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.arrayBuffer();
+          })
+          .then(arr => audioCtx.decodeAudioData(arr))
+          .then(decoded => {
+            buzzerBuffer = decoded;
+          })
+          .catch(() => {
+            // Silently fall back to HTMLAudioElement or synthesized buzzer
+          });
       }
     }
 
@@ -1204,13 +1227,48 @@
     }
 
     /**
-     * Authentic Minute to Win It TV Game-Show / Sports Arena Buzzer:
-     * Single, jarring, continuous 1.40-second electromagnetic horn-buzzer blast
-     * with instantaneous attack, 60 Hz mechanical diaphragm AM/FM rattle,
-     * dissonant dual-horn frequency stack, resonant horn formant EQ,
-     * asymmetric overdrive, and abrupt cutoff into a brief studio/arena reverb tail.
+     * Play the real Minute to Win It horn MP3 (buzzer.mp3) via Web Audio API
+     * for instant, mobile-safe playback; falls back to HTMLAudioElement or
+     * the built-in synthesized arena buzzer if unavailable.
      */
     function playMinuteToWinItAlarm() {
+      if (!soundEnabled) return;
+      ensureAudio();
+
+      // 1. Preferred: Decoded AudioBuffer (zero latency, never blocked after 60s on mobile)
+      if (audioCtx && buzzerBuffer) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buzzerBuffer;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(1.0, audioCtx.currentTime);
+        src.connect(gain);
+        gain.connect(audioCtx.destination);
+        src.start(0);
+        return;
+      }
+
+      // 2. Fallback: HTML5 Audio element (works even on local file:// or before decode finishes)
+      if (buzzerAudioEl) {
+        try {
+          buzzerAudioEl.currentTime = 0;
+          const p = buzzerAudioEl.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => playSynthesizedBuzzer());
+          }
+          return;
+        } catch (e) {
+          // Fall through to synthesized buzzer
+        }
+      }
+
+      // 3. Final fallback: Built-in Web Audio synthesized arena buzzer
+      playSynthesizedBuzzer();
+    }
+
+    /**
+     * Synthesized Minute to Win It TV Game-Show / Sports Arena Buzzer (offline fallback).
+     */
+    function playSynthesizedBuzzer() {
       if (!soundEnabled) return;
       ensureAudio();
       if (!audioCtx) return;
