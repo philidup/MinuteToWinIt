@@ -1613,7 +1613,11 @@
     // =========================================================================
     // 4. MALE GAME-SHOW HOST VOICE (Web Speech API)
     // =========================================================================
+    const VOICE_STORAGE_KEY = "drakensville_host_voice_v1";
+
     const MALE_VOICE_PATTERNS = [
+      "microsoft luke",
+      "luke",
       "google uk english male",
       "daniel",
       "arthur",
@@ -1638,13 +1642,28 @@
     ];
 
     const FEMALE_EXCLUDE_PATTERNS = [
-      "female", "samantha", "victoria", "karen", "moira", "tessa", "fiona",
+      "female", "samantha", "victoria", "karen", "moira", "tessa", "leah", "fiona",
       "kate", "serena", "zira", "hazel", "susan", "linda", "catherine",
       "aria", "jenny", "sonia", "libby", "sara", "natasha", "clara"
     ];
 
     function isEnglishVoice(v) {
       return v && v.lang && v.lang.toLowerCase().startsWith("en");
+    }
+
+    function isSouthAfricanVoice(v) {
+      if (!v) return false;
+      const lang = (v.lang || "").toLowerCase();
+      const name = (v.name + " " + (v.voiceURI || "")).toLowerCase();
+      return (
+        lang === "en-za" ||
+        lang.startsWith("en-za") ||
+        name.includes("south africa") ||
+        name.includes("en-za") ||
+        name.includes("microsoft luke") ||
+        name.includes("microsoft leah") ||
+        name.includes("tessa")
+      );
     }
 
     function isLikelyMaleVoice(v) {
@@ -1665,10 +1684,13 @@
       if (!allVoices.length) return;
 
       const englishVoices = allVoices.filter(isEnglishVoice);
-      const maleVoices = englishVoices.filter(isLikelyMaleVoice);
+      const zaVoices = englishVoices.filter(isSouthAfricanVoice);
+      const zaMaleVoices = zaVoices.filter(isLikelyMaleVoice);
+      const zaOtherVoices = zaVoices.filter(v => !zaMaleVoices.includes(v));
+      const otherMaleVoices = englishVoices.filter(v => !isSouthAfricanVoice(v) && isLikelyMaleVoice(v));
 
-      // Rank male voices by our preferred list order
-      maleVoices.sort((a, b) => {
+      // Rank non-ZA male voices by preferred list order
+      otherMaleVoices.sort((a, b) => {
         const an = (a.name + " " + (a.voiceURI || "")).toLowerCase();
         const bn = (b.name + " " + (b.voiceURI || "")).toLowerCase();
         const ai = MALE_VOICE_PATTERNS.findIndex(p => an.includes(p));
@@ -1676,39 +1698,47 @@
         return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
       });
 
-      // Populate voice selector dropdown (male voices first, then other English voices)
-      const previousURI = voiceSelect.value;
-      voiceSelect.innerHTML = "";
+      const remainingEnglish = englishVoices.filter(
+        v => !zaVoices.includes(v) && !otherMaleVoices.includes(v)
+      );
 
-      const listToShow = maleVoices.length > 0
-        ? [...maleVoices, ...englishVoices.filter(v => !maleVoices.includes(v))]
-        : (englishVoices.length > 0 ? englishVoices : allVoices);
+      // Dropdown order: 1) ZA Male (Luke) 2) ZA English (Leah/Tessa) 3) Other Male 4) Remaining English
+      const listToShow = englishVoices.length > 0
+        ? [...zaMaleVoices, ...zaOtherVoices, ...otherMaleVoices, ...remainingEnglish]
+        : allVoices;
+
+      let savedURI = "";
+      try { savedURI = localStorage.getItem(VOICE_STORAGE_KEY) || ""; } catch (e) {}
+      const previousURI = voiceSelect.value || savedURI;
+      voiceSelect.innerHTML = "";
 
       listToShow.forEach((v) => {
         const opt = document.createElement("option");
         opt.value = v.voiceURI || v.name;
-        const tag = isLikelyMaleVoice(v) ? "♂ " : "";
-        opt.textContent = `${tag}${v.name} (${v.lang})`;
+        const zaTag = isSouthAfricanVoice(v) ? "🇿🇦 " : "";
+        const maleTag = isLikelyMaleVoice(v) ? "♂ " : "";
+        opt.textContent = `${zaTag}${maleTag}${v.name} (${v.lang})`;
         voiceSelect.appendChild(opt);
       });
 
-      // Keep user's manual pick if still available; otherwise pick best male voice
+      // Keep user's manual pick if still available; otherwise auto-pick best ZA voice, then best male voice
       if (previousURI && listToShow.some(v => (v.voiceURI || v.name) === previousURI)) {
         voiceSelect.value = previousURI;
         selectedVoice = listToShow.find(v => (v.voiceURI || v.name) === previousURI);
-        isMatchedMaleVoice = isLikelyMaleVoice(selectedVoice);
-      } else if (maleVoices.length > 0) {
-        selectedVoice = maleVoices[0];
-        isMatchedMaleVoice = true;
+      } else if (zaMaleVoices.length > 0) {
+        selectedVoice = zaMaleVoices[0];
         voiceSelect.value = selectedVoice.voiceURI || selectedVoice.name;
-      } else if (englishVoices.length > 0) {
-        selectedVoice = englishVoices[0];
-        isMatchedMaleVoice = false;
+      } else if (zaOtherVoices.length > 0) {
+        selectedVoice = zaOtherVoices[0];
+        voiceSelect.value = selectedVoice.voiceURI || selectedVoice.name;
+      } else if (otherMaleVoices.length > 0) {
+        selectedVoice = otherMaleVoices[0];
         voiceSelect.value = selectedVoice.voiceURI || selectedVoice.name;
       } else {
-        selectedVoice = allVoices[0];
-        isMatchedMaleVoice = false;
+        selectedVoice = listToShow[0] || allVoices[0];
+        if (selectedVoice) voiceSelect.value = selectedVoice.voiceURI || selectedVoice.name;
       }
+      isMatchedMaleVoice = isLikelyMaleVoice(selectedVoice);
     }
 
     function setReadRulesButtonState(reading) {
@@ -1759,8 +1789,10 @@
             utter.lang = "en-US";
           }
 
-          // Authoritative male game-show host pitch: 0.90 for male voices, 0.80 fallback
-          utter.pitch = isMatchedMaleVoice ? 0.90 : 0.80;
+          // Keep natural pitch for South African voices; slight game-show depth for others
+          utter.pitch = isSouthAfricanVoice(selectedVoice)
+            ? (isMatchedMaleVoice ? 0.96 : 1.0)
+            : (isMatchedMaleVoice ? 0.90 : 0.80);
           utter.rate = rate;
           utter.volume = 1.0;
 
@@ -2124,6 +2156,7 @@
       if (found) {
         selectedVoice = found;
         isMatchedMaleVoice = isLikelyMaleVoice(found);
+        try { localStorage.setItem(VOICE_STORAGE_KEY, val); } catch (e) {}
         showToast(`Voice: ${found.name}`);
       }
     });
