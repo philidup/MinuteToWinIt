@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>ATKV Drakensville — Camp Game Show Timer</title>
+  <style>
+    :root {
+      --amber: #f59e0b;
+      --amber-light: #fcd34d;
+      --ember: #ea580c;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --glass-bg: rgba(15, 23, 35, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      min-height: 100%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    body {
+      min-height: 100dvh;
+      width: 100%;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+      background: #0f172a;
+      overflow-y: visible;
+      overflow-x: clip;
+      touch-action: pan-y;
+    }
+
+    /* Fullscreen ATKV Drakensville Scenic Background */
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: linear-gradient(180deg, #13293d 0%, #2a5470 30%, #c96b4b 58%, #f2b872 74%, #1c3b2c 100%);
+    }
+
+    .bg-custom-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      filter: brightness(0.75) saturate(1.1);
+    }
+
+    .bg-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .bg-vignette {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(10, 15, 28, 0.56) 0%,
+        rgba(10, 15, 28, 0.30) 42%,
+        rgba(10, 15, 28, 0.78) 100%
+      );
+    }
+
+    /* Campfire subtle flicker */
+    @keyframes fireFlicker {
+      0%, 100% { opacity: 0.85; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.06); }
+    }
+    .campfire-glow {
+      animation: fireFlicker 2.2s ease-in-out infinite;
+      transform-origin: 620px 925px;
+    }
+
+    /* Main Mobile-First Container */
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px 16px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .location-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 35, 0.72);
+      border: 1px solid rgba(252, 211, 77, 0.45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--amber-light);
+      text-transform: uppercase;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .icon-btn {
+      background: rgba(15, 23, 35, 0.72);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.alarm-btn {
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
+
+    .icon-btn.muted {
+      opacity: 0.75;
+      border-color: rgba(239, 68, 68, 0.65);
+      color: #fca5a5;
+    }
+
+    /* Glass Card */
+    .card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 20px;
+      padding: 15px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+    }
+
+    /* Game Selector */
+    .selector-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-arrow {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-arrow:active {
+      transform: scale(0.93);
+    }
+
+    .game-select {
+      flex: 1;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 0 10px;
+      outline: none;
+    }
+
+    .game-meta {
+      margin-top: 11px;
+    }
+
+    .game-category {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--amber-light);
+      margin-bottom: 4px;
+    }
+
+    .game-title {
+      font-size: 23px;
+      font-weight: 900;
+      line-height: 1.15;
+      margin-bottom: 8px;
+    }
+
+    .game-gear {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.09);
+      padding: 5px 10px;
+      border-radius: 8px;
+      margin-bottom: 9px;
+    }
+
+    .game-desc {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    /* Timer Section */
+    .timer-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 15px 18px;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--amber-light);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .status-pill.live {
+      background: rgba(34, 197, 94, 0.22);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.5);
+    }
+
+    .status-pill.urgent {
+      background: rgba(239, 68, 68, 0.28);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.65);
+      animation: pulse 0.55s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 224px;
+      height: 224px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-wrap.urgent-shake {
+      animation: pulse 0.5s infinite alternate;
+    }
+
+    .ring-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.14);
+      stroke-width: 13;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--amber);
+      stroke-width: 13;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.25s linear, stroke 0.3s ease;
+    }
+
+    .timer-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .timer-digits {
+      font-size: 70px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    .timer-sub {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Controls */
+    .controls {
+      width: 100%;
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px 16px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.42);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .btn-secondary {
+      padding: 10px 4px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.09);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.95);
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-secondary.active-rules {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: rgba(252, 211, 77, 0.6);
+      color: var(--amber-light);
+    }
+
+    /* Voice Selector Bar */
+    .voice-bar {
+      width: 100%;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .voice-label {
+      white-space: nowrap;
+      font-weight: 700;
+      color: var(--amber-light);
+    }
+
+    .voice-select {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--glass-border);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 0 8px;
+      outline: none;
+    }
+
+    .btn-voice-test {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(252, 211, 77, 0.4);
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--amber-light);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-voice-test:active {
+      transform: scale(0.95);
+    }
+
+    .speech-notice {
+      display: none;
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(252, 211, 77, 0.35);
+      color: #fde68a;
+      font-size: 11px;
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .speech-notice.visible {
+      display: block;
+    }
+
+    /* Camp Scoreboard */
+    .score-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .score-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--amber-light);
+    }
+
+    .player-add {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .player-input {
+      flex: 1;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      padding: 0 12px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .btn-small {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--amber);
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    .player-row.leader {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(252, 211, 77, 0.35);
+    }
+
+    .player-name {
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .score-val {
+      min-width: 26px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: var(--amber-light);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .score-btn.del {
+      font-size: 12px;
+      color: #94a3b8;
+      background: transparent;
+      border-color: transparent;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 11px;
+      color: rgba(226, 232, 240, 0.72);
+      margin-top: 2px;
+    }
+
+    /* Toast Notification (no alert/confirm) */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(252, 211, 77, 0.45);
+      color: var(--amber-light);
+      padding: 9px 16px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #photoInput {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- ATKV Drakensville / Northern Drakensberg Amphitheatre Background -->
+  <div class="bg-layer">
+    <img id="customBgPhoto" class="bg-custom-photo" alt="ATKV Drakensville Background" />
+    <svg id="drakensvilleSvg" class="bg-svg" viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#13293d" />
+          <stop offset="32%" stop-color="#2a5470" />
+          <stop offset="56%" stop-color="#c96b4b" />
+          <stop offset="72%" stop-color="#f2b872" />
+          <stop offset="100%" stop-color="#1c3b2c" />
+        </linearGradient>
+        <radialGradient id="sunGlow" cx="50%" cy="56%" r="42%">
+          <stop offset="0%" stop-color="#fff3c4" stop-opacity="0.85" />
+          <stop offset="40%" stop-color="#f59e0b" stop-opacity="0.35" />
+          <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="amphitheatreWall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4a3f55" />
+          <stop offset="55%" stop-color="#2f3242" />
+          <stop offset="100%" stop-color="#1e2928" />
+        </linearGradient>
+        <linearGradient id="foothills" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2d5a3f" />
+          <stop offset="100%" stop-color="#132a1e" />
+        </linearGradient>
+        <linearGradient id="damWater" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#d99b66" stop-opacity="0.55" />
+          <stop offset="100%" stop-color="#1b3a4b" stop-opacity="0.75" />
+        </linearGradient>
+      </defs>
+
+      <!-- Sky & Sunset Glow -->
+      <rect width="800" height="1200" fill="url(#skyGrad)" />
+      <rect width="800" height="1200" fill="url(#sunGlow)" />
+
+      <!-- Soft Highveld Clouds -->
+      <ellipse cx="180" cy="210" rx="150" ry="26" fill="#ffd9a0" opacity="0.16" />
+      <ellipse cx="620" cy="250" rx="170" ry="22" fill="#ffd9a0" opacity="0.14" />
+      <ellipse cx="420" cy="150" rx="130" ry="18" fill="#ffffff" opacity="0.09" />
+
+      <!-- Iconic Northern Drakensberg Amphitheatre Escarpment (Sentinel -> Mont-aux-Sources -> Eastern Buttress) -->
+      <path d="M-20,660 L55,540 L110,515 L155,445 L185,438 L210,470 L245,455 L340,452 L440,456 L555,450 L615,438 L660,478 L725,525 L820,620 L820,820 L-20,820 Z" fill="url(#amphitheatreWall)" />
+
+      <!-- Cliff Buttress Shadows & Highlights -->
+      <path d="M185,438 L210,470 L205,650 L165,650 Z" fill="#1e2030" opacity="0.45" />
+      <path d="M340,452 L360,640 L310,640 Z" fill="#6d5b7b" opacity="0.22" />
+      <path d="M555,450 L580,640 L520,640 Z" fill="#1b1f2e" opacity="0.38" />
+
+      <!-- Distant Tugela Falls Silver Ribbon -->
+      <path d="M402,455 L400,565" stroke="#fff7ed" stroke-width="2.5" opacity="0.55" stroke-dasharray="6,3" />
+
+      <!-- Midground Rolling Green Drakensberg Foothills -->
+      <path d="M-20,700 Q180,610 380,695 T820,670 L820,960 L-20,960 Z" fill="url(#foothills)" />
+
+      <!-- Shimmering Dam / Valley Water Reflection -->
+      <path d="M90,775 Q390,750 690,782 Q440,818 110,805 Z" fill="url(#damWater)" />
+
+      <!-- Foreground ATKV Drakensville Campsite Lawn & Silhouettes -->
+      <path d="M-20,860 Q260,825 520,855 T820,845 L820,1200 L-20,1200 Z" fill="#0d2117" />
+
+      <!-- Caravan Silhouette with Awning -->
+      <g transform="translate(88, 868)" fill="#07120c" opacity="0.92">
+        <path d="M10,36 L14,12 Q18,2 34,2 L106,2 Q122,2 128,16 L134,36 Z" />
+        <rect x="30" y="10" width="26" height="14" rx="3" fill="#f59e0b" opacity="0.65" />
+        <rect x="66" y="10" width="24" height="14" rx="3" fill="#f59e0b" opacity="0.45" />
+        <circle cx="72" cy="38" r="9" fill="#040a07" stroke="#334155" stroke-width="2" />
+        <line x1="126" y1="12" x2="175" y2="18" stroke="#1e293b" stroke-width="3" />
+        <line x1="175" y1="18" x2="175" y2="42" stroke="#1e293b" stroke-width="2.5" />
+      </g>
+
+      <!-- Warm Campfire Glow -->
+      <g class="campfire-glow">
+        <circle cx="620" cy="925" r="48" fill="#f97316" opacity="0.24" />
+        <circle cx="620" cy="925" r="22" fill="#fbbf24" opacity="0.4" />
+        <path d="M613,932 Q620,906 627,932 Z" fill="#fde047" opacity="0.92" />
+        <path d="M616,932 Q620,916 624,932 Z" fill="#ffffff" opacity="0.88" />
+      </g>
+
+      <!-- Pine/Acacia Trees -->
+      <g fill="#08170f">
+        <polygon points="35,910 55,830 75,910" />
+        <polygon points="710,900 738,815 766,900" />
+        <polygon points="745,915 775,835 805,915" />
+      </g>
+    </svg>
+    <div class="bg-vignette"></div>
+  </div>
+
+  <div class="app">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="location-badge">⛰️ ATKV Drakensville</div>
+      <div class="header-actions">
+        <button id="bgPhotoBtn" class="icon-btn" type="button" title="Use your own ATKV Drakensville photo">📷 Photo</button>
+        <button id="testAlarmBtn" class="icon-btn alarm-btn" type="button" title="Preview the Minute to Win It end alarm">🚨 Test Alarm</button>
+        <button id="soundToggleBtn" class="icon-btn" type="button" title="Toggle voice & sound">🔊 Sound On</button>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" />
+    </header>
+
+    <!-- Game Selector & Info Card -->
+    <section class="card">
+      <div class="selector-row">
+        <button id="prevGameBtn" class="nav-arrow" type="button" aria-label="Previous game">‹</button>
+        <select id="gameSelect" class="game-select" aria-label="Select a game"></select>
+        <button id="nextGameBtn" class="nav-arrow" type="button" aria-label="Next game">›</button>
+      </div>
+      <div class="game-meta">
+        <div id="gameCategory" class="game-category">Cup &amp; Ball Games</div>
+        <div id="gameTitle" class="game-title">#1 Cup Stack Attack</div>
+        <div id="gameGear" class="game-gear">🎒 Gear: 15 Plastic Cups (1 differently colored)</div>
+        <div id="gameDesc" class="game-desc"></div>
+      </div>
+    </section>
+
+    <!-- Main 60-Second Countdown Card -->
+    <section class="card timer-card">
+      <div id="statusPill" class="status-pill">Ready to Play</div>
+
+      <div id="ringWrap" class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 220 220">
+          <circle class="ring-track" cx="110" cy="110" r="96"></circle>
+          <circle id="ringProgress" class="ring-progress" cx="110" cy="110" r="96"></circle>
+        </svg>
+        <div class="timer-center">
+          <div id="timerDigits" class="timer-digits">60</div>
+          <div id="timerSub" class="timer-sub">Seconds</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="hostStartBtn" class="btn-primary" type="button">🎙️ Read Instructions &amp; Start 60s</button>
+        <div class="btn-row">
+          <button id="readRulesBtn" class="btn-secondary" type="button">🔊 Read Rules</button>
+          <button id="quickStartBtn" class="btn-secondary" type="button">▶️ Start Now</button>
+          <button id="pauseBtn" class="btn-secondary" type="button">⏸️ Pause</button>
+          <button id="resetBtn" class="btn-secondary" type="button">🔄 Reset</button>
+        </div>
+      </div>
+
+      <!-- Male Host Voice Indicator, Selector & Test Button -->
+      <div class="voice-bar">
+        <span class="voice-label">🎙️ Host Voice:</span>
+        <select id="voiceSelect" class="voice-select" aria-label="Select host voice">
+          <option value="">Auto Male Host</option>
+        </select>
+        <button id="testVoiceBtn" class="btn-voice-test" type="button" title="Test the male host voice">🔊 Test Voice</button>
+      </div>
+
+      <div id="speechNotice" class="speech-notice">
+        ℹ️ Spoken voice is blocked inside embedded previews. Save or open this HTML file directly in <strong>Chrome</strong> or <strong>Safari</strong> on your phone for full voice instructions.
+      </div>
+    </section>
+
+    <!-- Camp Scoreboard -->
+    <section class="card">
+      <div class="score-header">
+        <div class="score-title">🏆 Camp Scoreboard</div>
+        <button id="clearScoresBtn" class="icon-btn" type="button" style="padding:4px 9px;font-size:11px;">Reset Scores</button>
+      </div>
+      <form id="addPlayerForm" class="player-add">
+        <input id="playerNameInput" class="player-input" type="text" maxlength="24" placeholder="Add camper or team name..." />
+        <button id="addPlayerBtn" class="btn-small" type="submit">+ Add</button>
+      </form>
+      <div id="playerList" class="player-list"></div>
+    </section>
+
+    <div class="footer-note">
+      100% Offline at ATKV Drakensville • Tap 📷 Photo to use your own mountain view
+    </div>
+  </div>
+
+  <!-- Toast Box -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =========================================================================
+    // 1. ALL 21 MINUTE TO WIN IT CAMPING GAMES
+    // =========================================================================
+    const GAMES = [
+      {
+        id: 1,
+        category: "Cup & Ball Games",
+        title: "Cup Stack Attack",
+        gear: "15 Plastic Cups (1 differently colored)",
+        desc: "Start with a stack of 15 cups with 1 differently colored cup at the bottom. Move cups one by one from the top to the bottom until the colored cup cycles all the way to the top and back to the bottom.",
+        spoken: "Game 1: Cup Stack Attack! Start with a stack of 15 plastic cups, with one differently colored cup at the bottom. Move the cups one by one from the top to the bottom until the colored cup cycles all the way to the top and back to the bottom. You have 60 seconds."
+      },
+      {
+        id: 2,
+        category: "Cup & Ball Games",
+        title: "Pyramid Crash",
+        gear: "15 Plastic Cups",
+        desc: "Stack 15 cups into a 5-4-3-2-1 pyramid, then collapse them back down into a single neat stack.",
+        spoken: "Game 2: Pyramid Crash! Stack 15 plastic cups into a 5, 4, 3, 2, 1 pyramid, then collapse them all back down into a single neat stack before the timer hits zero."
+      },
+      {
+        id: 3,
+        category: "Cup & Ball Games",
+        title: "Bouncer",
+        gear: "5 Plastic Cups, Ping Pong Balls",
+        desc: "Place 5 cups in a row on a camp table. Bounce a ping pong ball off the table so it lands inside each cup—one ball per cup.",
+        spoken: "Game 3: Bouncer! Line up 5 cups on the table. Bounce a ping pong ball off the table and land one ball inside each of the 5 cups."
+      },
+      {
+        id: 4,
+        category: "Cup & Ball Games",
+        title: "Cup Blow",
+        gear: "10 Plastic Cups, 1 Straw",
+        desc: "Line up 10 empty plastic cups upside down along the edge of a table. Using only a straw, blow all 10 cups completely off the table.",
+        spoken: "Game 4: Cup Blow! Line up 10 empty cups upside down along the table edge. Using only your straw, blow all 10 cups completely off the table."
+      },
+      {
+        id: 5,
+        category: "Cup & Ball Games",
+        title: "Cup Head",
+        gear: "1 Plastic Cup, Ping Pong Ball",
+        desc: "Place an upside-down cup on your forehead (or have a partner hold it). Bounce a ping pong ball off the table so it lands inside the cup.",
+        spoken: "Game 5: Cup Head! Place a cup on your forehead or have a partner hold it on theirs. Bounce a ping pong ball off the table and catch it inside the cup."
+      },
+      {
+        id: 6,
+        category: "Cup & Ball Games",
+        title: "Yank Me",
+        gear: "5 Plastic Cups, 4 Playing Cards",
+        desc: "Stack 5 cups with a playing card between each cup. Pull the cards out one by one from top to bottom so the cups drop cleanly into a single stack.",
+        spoken: "Game 6: Yank Me! Stack 5 cups with a playing card between each one. Yank the cards out one by one from top to bottom so the cups drop cleanly into a single stack without tipping."
+      },
+      {
+        id: 7,
+        category: "Marshmallow & Spoon Games",
+        title: "Chubby Bunny Relay",
+        gear: "15 Marshmallows, 1 Spoon, 2 Bowls",
+        desc: "Place two bowls 3 meters apart—one with 15 marshmallows, one empty. Holding a spoon strictly in your mouth, transfer as many marshmallows as possible.",
+        spoken: "Game 7: Chubby Bunny Relay! Hold a spoon in your mouth with no hands. Transfer as many marshmallows as you can from the full bowl to the empty bowl 3 meters away."
+      },
+      {
+        id: 8,
+        category: "Marshmallow & Spoon Games",
+        title: "Marshmallow Toss",
+        gear: "Marshmallows, 1 Plastic Cup",
+        desc: "Stand 2 meters from a partner. One person tosses marshmallows underhand; the other tries to catch 5 of them in an empty plastic cup.",
+        spoken: "Game 8: Marshmallow Toss! Stand 2 meters from your partner. Toss marshmallows underhand and catch 5 of them in your plastic cup."
+      },
+      {
+        id: 9,
+        category: "Marshmallow & Spoon Games",
+        title: "Straw Suction",
+        gear: "15 Marshmallows (or Pasta), 1 Straw, 1 Cup",
+        desc: "Put 15 marshmallows on a plate. Using only a straw to create suction, lift and transfer all 15 into an empty cup.",
+        spoken: "Game 9: Straw Suction! Using only suction through your straw and no hands, lift and transfer 15 marshmallows from the plate into the empty cup."
+      },
+      {
+        id: 10,
+        category: "Marshmallow & Spoon Games",
+        title: "Spoon Frog",
+        gear: "2 Spoons, Marshmallows, 1 Plastic Cup",
+        desc: "Set a cup in the center of the table. Use one spoon as a lever on the table edge and hit it with a second spoon to catapult a marshmallow into the cup.",
+        spoken: "Game 10: Spoon Frog! Use one spoon as a lever and strike it with the second spoon to catapult a marshmallow into the cup in the center of the table."
+      },
+      {
+        id: 11,
+        category: "Playing Card & Coin Games",
+        title: "Card Ninja",
+        gear: "Deck of Cards, 1 Plastic Cup",
+        desc: "Hold a plastic cup or place it 1.5 meters away. Flick playing cards one by one to land 5 cards inside the cup.",
+        spoken: "Game 11: Card Ninja! From 1.5 meters away, flick playing cards one by one and land 5 cards inside the plastic cup."
+      },
+      {
+        id: 12,
+        category: "Playing Card & Coin Games",
+        title: "Face-Off",
+        gear: "1 Playing Card, Empty 500ml Water Bottle",
+        desc: "Place a playing card flat on top of an empty 500ml water bottle. Blow across the top of the card to flip it over without knocking it off.",
+        spoken: "Game 12: Face-Off! Balance a playing card on top of the empty water bottle. Blow across the card to flip it over without knocking it off the bottle."
+      },
+      {
+        id: 13,
+        category: "Playing Card & Coin Games",
+        title: "Card Tower",
+        gear: "Deck of Playing Cards",
+        desc: "Build a free-standing house of cards at least 3 stories high before the 60-second timer runs out.",
+        spoken: "Game 13: Card Tower! Build a free-standing house of cards at least 3 stories high before your 60 seconds run out."
+      },
+      {
+        id: 14,
+        category: "Playing Card & Coin Games",
+        title: "Nose Dive",
+        gear: "5 Playing Cards, Dab of Water or Lip Balm",
+        desc: "Put a tiny dab of water or lip balm on your nose. Transfer 5 playing cards from one pile to another using only your nose.",
+        spoken: "Game 14: Nose Dive! Put a tiny dab of water or lip balm on your nose and transfer 5 playing cards from one pile to another using only your nose."
+      },
+      {
+        id: 15,
+        category: "Playing Card & Coin Games",
+        title: "Coin Stack",
+        gear: "15 Coins",
+        desc: "Using only one hand, stack 15 coins vertically on top of one another on a camp table without the tower falling.",
+        spoken: "Game 15: Coin Stack! Using only one hand, stack 15 coins straight up into a single tower without it toppling over."
+      },
+      {
+        id: 16,
+        category: "Playing Card & Coin Games",
+        title: "Elbow Catch",
+        gear: "3–5 Coins",
+        desc: "Place a stack of 3 to 5 coins on your raised elbow. Snap your arm forward and catch all the coins in that same hand before they hit the ground.",
+        spoken: "Game 16: Elbow Catch! Balance 3 to 5 coins on your raised elbow, then snap your arm forward and catch every single coin in the same hand."
+      },
+      {
+        id: 17,
+        category: "Zero-Gear & Camp Staples",
+        title: "Cookie Face",
+        gear: "1 Biscuit / Cookie per player",
+        desc: "Place a biscuit on your forehead. Using only facial muscles (no hands, no leaning), wiggle the biscuit down your face and into your mouth.",
+        spoken: "Game 17: Cookie Face! Place a biscuit on your forehead. With no hands allowed, wiggle it down your face and into your mouth using only your facial muscles."
+      },
+      {
+        id: 18,
+        category: "Zero-Gear & Camp Staples",
+        title: "Mummy Wrap",
+        gear: "1 Roll of Toilet Paper",
+        desc: "In pairs, one person holds the end of a toilet paper roll while the other spins in place to wrap themselves from shoulders to knees before time runs out.",
+        spoken: "Game 18: Mummy Wrap! One partner holds the toilet paper roll while the other spins to wrap themselves from shoulders to knees without breaking the paper."
+      },
+      {
+        id: 19,
+        category: "Zero-Gear & Camp Staples",
+        title: "Bottle Flip Hat-Trick",
+        gear: "500ml Water Bottle (1/4 full)",
+        desc: "Put a splash of water in the 500ml bottle. Land 3 upright bottle flips in a row, or 5 total within the minute.",
+        spoken: "Game 19: Bottle Flip Hat-Trick! Land 3 upright bottle flips in a row, or 5 total upright flips before the 60 seconds are up."
+      },
+      {
+        id: 20,
+        category: "Zero-Gear & Camp Staples",
+        title: "Human Pendulum",
+        gear: "String/Shoelace, Marshmallow, 5 Plastic Cups",
+        desc: "Hang a marshmallow on a string at knee height from a branch or awning pole. Swing it to knock over 5 lined-up plastic cups without using your hands.",
+        spoken: "Game 20: Human Pendulum! Swing the hanging marshmallow pendulum to knock over all 5 plastic cups lined up on the ground."
+      },
+      {
+        id: 21,
+        category: "Zero-Gear & Camp Staples",
+        title: "Blindfold Balance",
+        gear: "None!",
+        desc: "Stand on one leg with your eyes closed and both arms outstretched. Stay balanced for the full 60 seconds without opening your eyes or putting your foot down.",
+        spoken: "Game 21: Blindfold Balance! Stand on one leg, close your eyes, and stretch both arms out. Hold your balance for the full 60 seconds."
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & DOM REFERENCES
+    // =========================================================================
+    let currentIndex = 0;
+    const TOTAL_SECONDS = 60;
+    let remaining = TOTAL_SECONDS;
+    let timerId = null;
+    let phase = "idle"; // idle | briefing | countdown | running | paused | finished
+    let soundEnabled = true;
+    let audioCtx = null;
+    let noiseBuffer = null;
+    let wakeLock = null;
+
+    // Speech state (kept globally to prevent mobile browser garbage-collection cutoffs)
+    let activeUtterance = null;
+    let allVoices = [];
+    let selectedVoice = null;
+    let isMatchedMaleVoice = false;
+    let isReadingRules = false;
+    let speechWatchdog = null;
+
+    // Scoreboard state (persisted in localStorage)
+    const SCORE_STORAGE_KEY = "drakensville_camp_scores_v2";
+    let players = [
+      { id: 1, name: "Team Campfire", score: 0 },
+      { id: 2, name: "Team Amphitheatre", score: 0 }
+    ];
+
+    // DOM Elements
+    const gameSelect = document.getElementById("gameSelect");
+    const gameCategory = document.getElementById("gameCategory");
+    const gameTitle = document.getElementById("gameTitle");
+    const gameGear = document.getElementById("gameGear");
+    const gameDesc = document.getElementById("gameDesc");
+    const timerDigits = document.getElementById("timerDigits");
+    const timerSub = document.getElementById("timerSub");
+    const statusPill = document.getElementById("statusPill");
+    const ringProgress = document.getElementById("ringProgress");
+    const ringWrap = document.getElementById("ringWrap");
+    const hostStartBtn = document.getElementById("hostStartBtn");
+    const readRulesBtn = document.getElementById("readRulesBtn");
+    const quickStartBtn = document.getElementById("quickStartBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    const testAlarmBtn = document.getElementById("testAlarmBtn");
+    const prevGameBtn = document.getElementById("prevGameBtn");
+    const nextGameBtn = document.getElementById("nextGameBtn");
+    const bgPhotoBtn = document.getElementById("bgPhotoBtn");
+    const photoInput = document.getElementById("photoInput");
+    const customBgPhoto = document.getElementById("customBgPhoto");
+    const drakensvilleSvg = document.getElementById("drakensvilleSvg");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const testVoiceBtn = document.getElementById("testVoiceBtn");
+    const speechNotice = document.getElementById("speechNotice");
+    const addPlayerForm = document.getElementById("addPlayerForm");
+    const playerNameInput = document.getElementById("playerNameInput");
+    const playerList = document.getElementById("playerList");
+    const clearScoresBtn = document.getElementById("clearScoresBtn");
+    const toastEl = document.getElementById("toast");
+
+    // Circular progress ring geometry
+    const RADIUS = 96;
+    const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+    ringProgress.style.strokeDasharray = `${CIRCUMFERENCE}`;
+    ringProgress.style.strokeDashoffset = "0";
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastEl._timer);
+      toastEl._timer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API: CRISP TICK-TOCK & OFFICIAL MINUTE TO WIN IT KLAXON ALARM
+    // =========================================================================
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      // Pre-generate a short white-noise buffer for percussive clock clicks
+      if (audioCtx && !noiseBuffer) {
+        const len = Math.floor(audioCtx.sampleRate * 0.04);
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        }
+      }
+    }
+
+    function playTone(freq, duration, type = "sine", volume = 0.25, delay = 0) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    /**
+     * Crisp, loud alternating clock tick-tock with short filtered noise burst
+     * so it carries clearly outdoors on a phone speaker.
+     */
+    function playTick(urgent = false, second = 0) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+
+      const triggerClick = (freq, vol, delay = 0) => {
+        const now = audioCtx.currentTime + delay;
+
+        // Percussive tonal click
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.045);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.exponentialRampToValueAtTime(vol, now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+
+        // Short highpass/bandpass noise transient for crisp mechanical tick
+        if (noiseBuffer) {
+          const src = audioCtx.createBufferSource();
+          src.buffer = noiseBuffer;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(urgent ? 2800 : 2100, now);
+          filter.Q.setValueAtTime(1.8, now);
+          const ng = audioCtx.createGain();
+          ng.gain.setValueAtTime(vol * 0.75, now);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+          src.connect(filter);
+          filter.connect(ng);
+          ng.connect(audioCtx.destination);
+          src.start(now);
+          src.stop(now + 0.035);
+        }
+      };
+
+      if (urgent) {
+        // Sharper, urgent double-tick during the final 10 seconds
+        triggerClick(1180, 0.30, 0);
+        triggerClick(1520, 0.22, 0.14);
+      } else {
+        // Alternating clock tick (960 Hz) / tock (760 Hz)
+        const freq = second % 2 === 0 ? 960 : 760;
+        triggerClick(freq, 0.28, 0);
+      }
+    }
+
+    function playStartFanfare() {
+      playTone(523.25, 0.14, "triangle", 0.28, 0);
+      playTone(659.25, 0.14, "triangle", 0.28, 0.10);
+      playTone(783.99, 0.16, "triangle", 0.30, 0.20);
+      playTone(1046.5, 0.36, "triangle", 0.34, 0.30);
+    }
+
+    function playWinChime() {
+      playTone(587.33, 0.12, "triangle", 0.22, 0);
+      playTone(880.00, 0.24, "triangle", 0.26, 0.10);
+    }
+
+    /**
+     * Warm waveshaper distortion curve for brassy/metallic TV klaxon character.
+     */
+    function makeKlaxonDistortionCurve(amount = 28) {
+      const samples = 44100;
+      const curve = new Float32Array(samples);
+      const deg = Math.PI / 180;
+      for (let i = 0; i < samples; i++) {
+        const x = (i * 2) / samples - 1;
+        curve[i] = ((3 + amount) * x * 20 * deg) / (Math.PI + amount * Math.abs(x));
+      }
+      return curve;
+    }
+
+    /**
+     * Authentic Minute to Win It-style "TIME'S UP!" Klaxon / Game-Show Alarm:
+     * Three punchy, brassy electronic horn blasts (BWAH - BWAH - BWAAAAAAH!)
+     * using detuned sawtooth + square oscillators in a dissonant tritone/minor-2nd
+     * cluster + deep sub-bass punch through a waveshaper, resonant lowpass sweep,
+     * and dynamics compressor.
+     */
+    function playMinuteToWinItAlarm() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+
+      // Master compressor to keep the horn loud, punchy, and clip-free on mobile speakers
+      const compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-16, now);
+      compressor.knee.setValueAtTime(12, now);
+      compressor.ratio.setValueAtTime(8, now);
+      compressor.attack.setValueAtTime(0.003, now);
+      compressor.release.setValueAtTime(0.18, now);
+
+      const masterGain = audioCtx.createGain();
+      masterGain.gain.setValueAtTime(0.55, now);
+
+      compressor.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      // Waveshaper for metallic TV klaxon grit
+      const shaper = audioCtx.createWaveShaper();
+      shaper.curve = makeKlaxonDistortionCurve(26);
+      shaper.oversample = "2x";
+      shaper.connect(compressor);
+
+      // 3-blast pattern: two short staccato blasts + one long dramatic sustaining blast
+      const blasts = [
+        { start: 0.00, dur: 0.22, pitchDrop: false },
+        { start: 0.29, dur: 0.22, pitchDrop: false },
+        { start: 0.58, dur: 0.92, pitchDrop: true }
+      ];
+
+      // Dissonant tritone + minor-second klaxon cluster (D3, G#3, D4, D#4)
+      const cluster = [
+        { freq: 146.83, type: "sawtooth", detune: -6, gain: 0.28 },
+        { freq: 207.65, type: "square",   detune: +5, gain: 0.22 },
+        { freq: 293.66, type: "sawtooth", detune: +7, gain: 0.24 },
+        { freq: 311.13, type: "square",   detune: -5, gain: 0.20 }
+      ];
+
+      blasts.forEach(({ start, dur, pitchDrop }) => {
+        const t0 = now + start;
+        const tEnd = t0 + dur;
+
+        // Resonant lowpass filter sweep per blast
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.Q.setValueAtTime(4.2, t0);
+        filter.frequency.setValueAtTime(2400, t0);
+        filter.frequency.exponentialRampToValueAtTime(pitchDrop ? 950 : 1600, tEnd);
+
+        const blastGain = audioCtx.createGain();
+        blastGain.gain.setValueAtTime(0.001, t0);
+        blastGain.gain.linearRampToValueAtTime(0.95, t0 + 0.015);
+        blastGain.gain.setValueAtTime(0.90, tEnd - 0.06);
+        blastGain.gain.exponentialRampToValueAtTime(0.001, tEnd);
+
+        filter.connect(blastGain);
+        blastGain.connect(shaper);
+
+        // Layered klaxon oscillators
+        cluster.forEach(voice => {
+          const osc = audioCtx.createOscillator();
+          const vg = audioCtx.createGain();
+          osc.type = voice.type;
+          osc.frequency.setValueAtTime(voice.freq, t0);
+          osc.detune.setValueAtTime(voice.detune, t0);
+
+          // Dramatic slight pitch sag on the final long blast
+          if (pitchDrop) {
+            osc.frequency.setValueAtTime(voice.freq, t0 + dur * 0.55);
+            osc.frequency.exponentialRampToValueAtTime(voice.freq * 0.90, tEnd);
+          }
+
+          vg.gain.setValueAtTime(voice.gain, t0);
+          osc.connect(vg);
+          vg.connect(filter);
+          osc.start(t0);
+          osc.stop(tEnd + 0.03);
+        });
+
+        // Deep sub-bass punch (73.42 Hz D2) straight into compressor for weight
+        const sub = audioCtx.createOscillator();
+        const subGain = audioCtx.createGain();
+        sub.type = "triangle";
+        sub.frequency.setValueAtTime(73.42, t0);
+        if (pitchDrop) {
+          sub.frequency.setValueAtTime(73.42, t0 + dur * 0.55);
+          sub.frequency.exponentialRampToValueAtTime(64.0, tEnd);
+        }
+        subGain.gain.setValueAtTime(0.001, t0);
+        subGain.gain.linearRampToValueAtTime(0.42, t0 + 0.015);
+        subGain.gain.exponentialRampToValueAtTime(0.001, tEnd);
+        sub.connect(subGain);
+        subGain.connect(compressor);
+        sub.start(t0);
+        sub.stop(tEnd + 0.03);
+      });
+    }
+
+    // =========================================================================
+    // 4. MALE GAME-SHOW HOST VOICE (Web Speech API)
+    // =========================================================================
+    const MALE_VOICE_PATTERNS = [
+      "google uk english male",
+      "daniel",
+      "arthur",
+      "aaron",
+      "alex",
+      "oliver",
+      "gordon",
+      "fred",
+      "rishi",
+      "matthew",
+      "james",
+      "microsoft david",
+      "microsoft mark",
+      "microsoft george",
+      "microsoft ryan",
+      "microsoft guy",
+      "google us english",
+      "en-us-x-iom",
+      "en-us-x-iol",
+      "en-gb-x-gbd",
+      "en-gb-x-rjs"
+    ];
+
+    const FEMALE_EXCLUDE_PATTERNS = [
+      "female", "samantha", "victoria", "karen", "moira", "tessa", "fiona",
+      "kate", "serena", "zira", "hazel", "susan", "linda", "catherine",
+      "aria", "jenny", "sonia", "libby", "sara", "natasha", "clara"
+    ];
+
+    function isEnglishVoice(v) {
+      return v && v.lang && v.lang.toLowerCase().startsWith("en");
+    }
+
+    function isLikelyMaleVoice(v) {
+      if (!isEnglishVoice(v)) return false;
+      const name = (v.name + " " + (v.voiceURI || "")).toLowerCase();
+      if (FEMALE_EXCLUDE_PATTERNS.some(f => name.includes(f))) return false;
+      if (MALE_VOICE_PATTERNS.some(m => name.includes(m))) return true;
+      return /\bmale\b/.test(name);
+    }
+
+    function loadVoices() {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        allVoices = window.speechSynthesis.getVoices() || [];
+      } catch (e) {
+        allVoices = [];
+      }
+      if (!allVoices.length) return;
+
+      const englishVoices = allVoices.filter(isEnglishVoice);
+      const maleVoices = englishVoices.filter(isLikelyMaleVoice);
+
+      // Rank male voices by our preferred list order
+      maleVoices.sort((a, b) => {
+        const an = (a.name + " " + (a.voiceURI || "")).toLowerCase();
+        const bn = (b.name + " " + (b.voiceURI || "")).toLowerCase();
+        const ai = MALE_VOICE_PATTERNS.findIndex(p => an.includes(p));
+        const bi = MALE_VOICE_PATTERNS.findIndex(p => bn.includes(p));
+        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+      });
+
+      // Populate voice selector dropdown (male voices first, then other English voices)
+      const previousURI = voiceSelect.value;
+      voiceSelect.innerHTML = "";
+
+      const listToShow = maleVoices.length > 0
+        ? [...maleVoices, ...englishVoices.filter(v => !maleVoices.includes(v))]
+        : (englishVoices.length > 0 ? englishVoices : allVoices);
+
+      listToShow.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI || v.name;
+        const tag = isLikelyMaleVoice(v) ? "♂ " : "";
+        opt.textContent = `${tag}${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+
+      // Keep user's manual pick if still available; otherwise pick best male voice
+      if (previousURI && listToShow.some(v => (v.voiceURI || v.name) === previousURI)) {
+        voiceSelect.value = previousURI;
+        selectedVoice = listToShow.find(v => (v.voiceURI || v.name) === previousURI);
+        isMatchedMaleVoice = isLikelyMaleVoice(selectedVoice);
+      } else if (maleVoices.length > 0) {
+        selectedVoice = maleVoices[0];
+        isMatchedMaleVoice = true;
+        voiceSelect.value = selectedVoice.voiceURI || selectedVoice.name;
+      } else if (englishVoices.length > 0) {
+        selectedVoice = englishVoices[0];
+        isMatchedMaleVoice = false;
+        voiceSelect.value = selectedVoice.voiceURI || selectedVoice.name;
+      } else {
+        selectedVoice = allVoices[0];
+        isMatchedMaleVoice = false;
+      }
+    }
+
+    function setReadRulesButtonState(reading) {
+      isReadingRules = reading;
+      if (reading) {
+        readRulesBtn.textContent = "⏹️ Stop Reading";
+        readRulesBtn.classList.add("active-rules");
+      } else {
+        readRulesBtn.textContent = "🔊 Read Rules";
+        readRulesBtn.classList.remove("active-rules");
+      }
+    }
+
+    function speak(text, onEnd = null, rate = 1.0, options = {}) {
+      if (!soundEnabled || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+        if (options.showErrors && !("speechSynthesis" in window)) {
+          speechNotice.classList.add("visible");
+          showToast("Spoken voice is not supported in this browser.");
+        }
+        if (onEnd) setTimeout(onEnd, 300);
+        return;
+      }
+
+      const synth = window.speechSynthesis;
+      clearTimeout(speechWatchdog);
+
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(speechWatchdog);
+        if (options.isRulesBtn) {
+          setReadRulesButtonState(false);
+          if (phase === "idle") setStatus("Ready to Play");
+        }
+        if (onEnd) onEnd();
+      };
+
+      const dispatchUtterance = () => {
+        try {
+          if (synth.paused) synth.resume();
+
+          const utter = new SpeechSynthesisUtterance(text);
+          if (selectedVoice) {
+            utter.voice = selectedVoice;
+            utter.lang = selectedVoice.lang;
+          } else {
+            utter.lang = "en-US";
+          }
+
+          // Authoritative male game-show host pitch: 0.90 for male voices, 0.80 fallback
+          utter.pitch = isMatchedMaleVoice ? 0.90 : 0.80;
+          utter.rate = rate;
+          utter.volume = 1.0;
+
+          let started = false;
+          utter.onstart = () => {
+            started = true;
+            clearTimeout(speechWatchdog);
+            speechNotice.classList.remove("visible");
+          };
+          utter.onend = done;
+          utter.onerror = () => {
+            if (options.showErrors && !started) {
+              speechNotice.classList.add("visible");
+              showToast("Voice blocked in preview — open the HTML file directly in Chrome/Safari.");
+            }
+            done();
+          };
+
+          // Global reference prevents mobile Chrome/Safari garbage-collection cutoff
+          activeUtterance = utter;
+          synth.speak(utter);
+
+          // Watchdog so embedded previews never hang forever
+          speechWatchdog = setTimeout(() => {
+            if (!started && !finished) {
+              if (options.showErrors) {
+                speechNotice.classList.add("visible");
+                showToast("No voice detected — check silent mode or open in Chrome/Safari.");
+              }
+              done();
+            }
+          }, 1800);
+        } catch (e) {
+          done();
+        }
+      };
+
+      // Only cancel if actively speaking/pending (avoids Chrome/Android silent-cancel bug)
+      if (synth.speaking || synth.pending) {
+        try { synth.cancel(); } catch (e) {}
+        setTimeout(dispatchUtterance, 75);
+      } else {
+        // Synchronous call inside user gesture so iOS Safari unlocks speech
+        dispatchUtterance();
+      }
+    }
+
+    function cancelSpeech() {
+      clearTimeout(speechWatchdog);
+      activeUtterance = null;
+      setReadRulesButtonState(false);
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    // =========================================================================
+    // 5. WAKE LOCK & TIMER LOGIC
+    // =========================================================================
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        try { wakeLock.release(); } catch (e) {}
+        wakeLock = null;
+      }
+    }
+
+    function updateRing() {
+      const fraction = remaining / TOTAL_SECONDS;
+      const offset = CIRCUMFERENCE * (1 - fraction);
+      ringProgress.style.strokeDashoffset = `${offset}`;
+      if (remaining <= 10) {
+        ringProgress.style.stroke = "#ef4444";
+      } else if (remaining <= 20) {
+        ringProgress.style.stroke = "#f97316";
+      } else {
+        ringProgress.style.stroke = "#f59e0b";
+      }
+      timerDigits.textContent = remaining;
+    }
+
+    function setStatus(text, cls = "") {
+      statusPill.textContent = text;
+      statusPill.className = "status-pill" + (cls ? " " + cls : "");
+    }
+
+    function stopIntervals() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function resetTimer() {
+      stopIntervals();
+      cancelSpeech();
+      releaseWakeLock();
+      phase = "idle";
+      remaining = TOTAL_SECONDS;
+      ringWrap.classList.remove("urgent-shake");
+      updateRing();
+      timerSub.textContent = "Seconds";
+      setStatus("Ready to Play");
+      pauseBtn.textContent = "⏸️ Pause";
+      hostStartBtn.textContent = "🎙️ Read Instructions & Start 60s";
+    }
+
+    function startCountdownLoop() {
+      stopIntervals();
+      phase = "running";
+      requestWakeLock();
+      setStatus("Game On! Go!", "live");
+      timerSub.textContent = "Seconds Left";
+      pauseBtn.textContent = "⏸️ Pause";
+      playStartFanfare();
+
+      timerId = setInterval(() => {
+        remaining -= 1;
+        updateRing();
+
+        if (remaining > 10) {
+          playTick(false, remaining);
+          if (remaining === 30) speak("30 seconds remaining!", null, 1.08);
+          if (remaining === 15) speak("15 seconds!", null, 1.1);
+        } else if (remaining > 0) {
+          setStatus("Final Countdown!", "urgent");
+          ringWrap.classList.add("urgent-shake");
+          playTick(true, remaining);
+          speak(String(remaining), null, 1.15);
+        } else {
+          stopIntervals();
+          phase = "finished";
+          ringWrap.classList.remove("urgent-shake");
+          releaseWakeLock();
+          setStatus("Time's Up!", "urgent");
+          timerSub.textContent = "Finished!";
+
+          // Play authentic Minute to Win It klaxon alarm, followed by male host callout
+          playMinuteToWinItAlarm();
+          setTimeout(() => {
+            if (phase === "finished") {
+              speak("Time's up! Hands off!", null, 1.02);
+            }
+          }, 1550);
+        }
+      }, 1000);
+    }
+
+    function runReadySetGo() {
+      phase = "countdown";
+      setStatus("Get Ready...", "");
+      let step = 3;
+      timerDigits.textContent = "3";
+      timerSub.textContent = "Get Ready";
+      playTone(660, 0.14, "triangle", 0.25);
+      speak("Get ready! 3", null, 1.08);
+
+      timerId = setInterval(() => {
+        step -= 1;
+        if (step === 2) {
+          timerDigits.textContent = "2";
+          playTone(660, 0.14, "triangle", 0.25);
+          speak("2", null, 1.12);
+        } else if (step === 1) {
+          timerDigits.textContent = "1";
+          playTone(880, 0.16, "triangle", 0.28);
+          speak("1", null, 1.12);
+        } else {
+          stopIntervals();
+          remaining = TOTAL_SECONDS;
+          updateRing();
+          speak("Go!", null, 1.15);
+          startCountdownLoop();
+        }
+      }, 1000);
+    }
+
+    // =========================================================================
+    // 6. GAME RENDERING & SCOREBOARD (localStorage persisted)
+    // =========================================================================
+    function renderGame() {
+      const g = GAMES[currentIndex];
+      gameSelect.value = currentIndex;
+      gameCategory.textContent = g.category;
+      gameTitle.textContent = `#${g.id} ${g.title}`;
+      gameGear.textContent = `🎒 Gear: ${g.gear}`;
+      gameDesc.textContent = g.desc;
+      resetTimer();
+    }
+
+    function loadScores() {
+      try {
+        const raw = localStorage.getItem(SCORE_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            players = parsed;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveScores() {
+      try {
+        localStorage.setItem(SCORE_STORAGE_KEY, JSON.stringify(players));
+      } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function renderPlayers() {
+      playerList.innerHTML = "";
+      if (!players.length) {
+        playerList.innerHTML = `<div style="text-align:center;font-size:12px;color:#94a3b8;padding:8px 0;">Add campers or teams above to track wins!</div>`;
+        return;
+      }
+
+      const maxScore = Math.max(...players.map(p => p.score));
+
+      players.forEach((p, idx) => {
+        const isLeader = maxScore > 0 && p.score === maxScore;
+        const row = document.createElement("div");
+        row.className = "player-row" + (isLeader ? " leader" : "");
+        row.innerHTML = `
+          <span class="player-name">${isLeader ? "👑" : "🏕️"} ${escapeHtml(p.name)}</span>
+          <div class="player-controls">
+            <button class="score-btn" type="button" data-idx="${idx}" data-delta="-1">−</button>
+            <span class="score-val">${p.score}</span>
+            <button class="score-btn" type="button" data-idx="${idx}" data-delta="1">+</button>
+            <button class="score-btn del" type="button" data-idx="${idx}" data-del="1" title="Remove">✕</button>
+          </div>
+        `;
+        playerList.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS
+    // =========================================================================
+    hostStartBtn.addEventListener("click", () => {
+      ensureAudio();
+
+      // If already briefing, tapping again skips straight to 3-2-1
+      if (phase === "briefing") {
+        cancelSpeech();
+        hostStartBtn.textContent = "🎙️ Read Instructions & Start 60s";
+        runReadySetGo();
+        return;
+      }
+
+      // Auto-unmute if user taps Read Instructions & Start 60s
+      if (!soundEnabled) {
+        soundEnabled = true;
+        soundToggleBtn.textContent = "🔊 Sound On";
+        soundToggleBtn.classList.remove("muted");
+      }
+
+      resetTimer();
+      phase = "briefing";
+      const g = GAMES[currentIndex];
+      setStatus("🎙️ Reading Instructions...");
+      timerSub.textContent = "Briefing";
+      hostStartBtn.textContent = "⏭️ Skip Briefing & Start Now";
+
+      speak(g.spoken, () => {
+        if (phase === "briefing") {
+          hostStartBtn.textContent = "🎙️ Read Instructions & Start 60s";
+          runReadySetGo();
+        }
+      }, 1.0, { showErrors: true });
+    });
+
+    readRulesBtn.addEventListener("click", () => {
+      ensureAudio();
+      if (isReadingRules) {
+        cancelSpeech();
+        if (phase === "idle") setStatus("Ready to Play");
+        showToast("Stopped reading rules");
+        return;
+      }
+      // Auto-unmute if user explicitly taps Read Rules
+      if (!soundEnabled) {
+        soundEnabled = true;
+        soundToggleBtn.textContent = "🔊 Sound On";
+        soundToggleBtn.classList.remove("muted");
+      }
+      const g = GAMES[currentIndex];
+      setReadRulesButtonState(true);
+      if (phase === "idle") setStatus("🎙️ Reading Instructions...");
+      showToast(`Reading #${g.id}: ${g.title}`);
+      speak(g.spoken, null, 1.0, { showErrors: true, isRulesBtn: true });
+    });
+
+    quickStartBtn.addEventListener("click", () => {
+      ensureAudio();
+      stopIntervals();
+      cancelSpeech();
+      remaining = TOTAL_SECONDS;
+      updateRing();
+      hostStartBtn.textContent = "🎙️ Read Instructions & Start 60s";
+      runReadySetGo();
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      if (phase === "running") {
+        stopIntervals();
+        cancelSpeech();
+        ringWrap.classList.remove("urgent-shake");
+        phase = "paused";
+        setStatus("Paused");
+        pauseBtn.textContent = "▶️ Resume";
+      } else if (phase === "paused") {
+        startCountdownLoop();
+      }
+    });
+
+    resetBtn.addEventListener("click", resetTimer);
+
+    testAlarmBtn.addEventListener("click", () => {
+      ensureAudio();
+      if (!soundEnabled) {
+        soundEnabled = true;
+        soundToggleBtn.textContent = "🔊 Sound On";
+        soundToggleBtn.classList.remove("muted");
+      }
+      showToast("🚨 Testing Minute to Win It Alarm!");
+      playMinuteToWinItAlarm();
+    });
+
+    soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      if (!soundEnabled) {
+        cancelSpeech();
+        soundToggleBtn.textContent = "🔇 Muted";
+        soundToggleBtn.classList.add("muted");
+        showToast("Sound muted");
+      } else {
+        ensureAudio();
+        soundToggleBtn.textContent = "🔊 Sound On";
+        soundToggleBtn.classList.remove("muted");
+        playTone(780, 0.09, "sine", 0.2);
+        showToast("Sound enabled");
+      }
+    });
+
+    voiceSelect.addEventListener("change", () => {
+      const val = voiceSelect.value;
+      const found = allVoices.find(v => (v.voiceURI || v.name) === val);
+      if (found) {
+        selectedVoice = found;
+        isMatchedMaleVoice = isLikelyMaleVoice(found);
+        showToast(`Voice: ${found.name}`);
+      }
+    });
+
+    testVoiceBtn.addEventListener("click", () => {
+      ensureAudio();
+      if (!soundEnabled) {
+        soundEnabled = true;
+        soundToggleBtn.textContent = "🔊 Sound On";
+        soundToggleBtn.classList.remove("muted");
+      }
+      showToast("🎙️ Testing Host Voice...");
+      speak("Welcome to ATKV Drakensville! Get ready for Minute to Win It!", null, 1.0, { showErrors: true });
+    });
+
+    prevGameBtn.addEventListener("click", () => {
+      currentIndex = (currentIndex - 1 + GAMES.length) % GAMES.length;
+      renderGame();
+    });
+
+    nextGameBtn.addEventListener("click", () => {
+      currentIndex = (currentIndex + 1) % GAMES.length;
+      renderGame();
+    });
+
+    // Custom Background Photo Picker
+    bgPhotoBtn.addEventListener("click", () => photoInput.click());
+    photoInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        customBgPhoto.src = ev.target.result;
+        customBgPhoto.style.display = "block";
+        drakensvilleSvg.style.display = "none";
+        showToast("Custom ATKV Drakensville photo loaded!");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Scoreboard Events
+    playerList.addEventListener("click", (e) => {
+      const btn = e.target.closest(".score-btn");
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      if (btn.dataset.del) {
+        players.splice(idx, 1);
+      } else {
+        const delta = Number(btn.dataset.delta);
+        players[idx].score = Math.max(0, players[idx].score + delta);
+        if (delta > 0) playWinChime();
+      }
+      saveScores();
+      renderPlayers();
+    });
+
+    addPlayerForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = playerNameInput.value.trim();
+      if (!name) return;
+      players.push({ id: Date.now(), name, score: 0 });
+      playerNameInput.value = "";
+      saveScores();
+      renderPlayers();
+    });
+
+    clearScoresBtn.addEventListener("click", () => {
+      players.forEach(p => (p.score = 0));
+      saveScores();
+      renderPlayers();
+      showToast("All camp scores reset to 0");
+    });
+
+    // =========================================================================
+    // 8. INITIALIZATION
+    // =========================================================================
+    GAMES.forEach((g, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = `#${g.id} ${g.title}`;
+      gameSelect.appendChild(opt);
+    });
+
+    loadScores();
+    renderGame();
+    renderPlayers();
+    loadVoices();
+
+    if ("speechSynthesis" in window && "onvoiceschanged" in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+  </script>
+</body>
+</html>
