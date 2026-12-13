@@ -2214,6 +2214,30 @@
     let videoRafId = null;
     let videoSpokenStage = -1;
     let activeVideoNarration = [];
+    let videoSpeechQueue = [];
+    let videoSpeechBusy = false;
+    let videoSpeechSessionId = 0;
+
+    function resetVideoSpeechQueue() {
+      videoSpeechSessionId += 1;
+      videoSpeechQueue = [];
+      videoSpeechBusy = false;
+      cancelSpeech();
+    }
+
+    function drainVideoSpeechQueue() {
+      if (videoSpeechBusy || !videoSpeechQueue.length || !videoVoiceEnabled || !soundEnabled) {
+        return;
+      }
+      const nextText = videoSpeechQueue.shift();
+      const mySession = videoSpeechSessionId;
+      videoSpeechBusy = true;
+      speak(nextText, () => {
+        if (mySession !== videoSpeechSessionId) return;
+        videoSpeechBusy = false;
+        drainVideoSpeechQueue();
+      }, 1.04);
+    }
 
     function formatVideoTime(sec) {
       const s = Math.max(0, Math.floor(sec));
@@ -2249,12 +2273,13 @@
       videoLastTs = ts;
       videoElapsed += dt;
 
-      // Trigger synchronized voiceover cue points
+      // Queue synchronized voiceover cue points without cutting off the previous sentence
       if (videoVoiceEnabled && soundEnabled) {
         for (let i = 0; i < activeVideoNarration.length; i++) {
           if (videoElapsed >= activeVideoNarration[i].at && videoSpokenStage < i) {
             videoSpokenStage = i;
-            speak(activeVideoNarration[i].text, null, 1.04);
+            videoSpeechQueue.push(activeVideoNarration[i].text);
+            drainVideoSpeechQueue();
           }
         }
       }
@@ -2277,11 +2302,12 @@
       if (resetToStart) {
         videoElapsed = 0;
         videoSpokenStage = -1;
-        cancelSpeech();
+        resetVideoSpeechQueue();
       }
       if (videoElapsed >= videoDuration) {
         videoElapsed = 0;
         videoSpokenStage = -1;
+        resetVideoSpeechQueue();
       }
       videoPlaying = true;
       videoLastTs = null;
@@ -2294,7 +2320,7 @@
       videoPlaying = false;
       videoPlayPauseBtn.textContent = "▶️ Play";
       cancelAnimationFrame(videoRafId);
-      cancelSpeech();
+      resetVideoSpeechQueue();
     }
 
     function openVideoModal() {
@@ -2362,7 +2388,7 @@
           videoSpokenStage = i;
         }
       }
-      cancelSpeech();
+      resetVideoSpeechQueue();
       renderActiveGameVideoFrame(videoElapsed);
       updateVideoTimeUI();
     });
@@ -2370,7 +2396,7 @@
     videoVoiceBtn.addEventListener("click", () => {
       videoVoiceEnabled = !videoVoiceEnabled;
       videoVoiceBtn.textContent = videoVoiceEnabled ? "🔊 Voice On" : "🔇 Voice Off";
-      if (!videoVoiceEnabled) cancelSpeech();
+      if (!videoVoiceEnabled) resetVideoSpeechQueue();
     });
 
     // =========================================================================

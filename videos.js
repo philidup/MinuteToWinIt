@@ -1255,9 +1255,44 @@
     }
   };
 
+  const PACE_SCALE = 1.4;
+  Object.keys(GAME_VIDEO_CONFIGS).forEach((id) => {
+    const c = GAME_VIDEO_CONFIGS[id];
+    c.baseDuration = c.duration;
+    c.duration = Math.round(c.duration * PACE_SCALE);
+    c.steps = c.steps.map((s) => ({ ...s, at: s.at * PACE_SCALE }));
+    c.narration = c.narration.map((n) => ({ ...n, at: n.at * PACE_SCALE }));
+  });
+
+  function drawWrappedCaption(ctx, text, cx, cy, maxWidth, lineHeight) {
+    const words = text.split(" ");
+    const lines = [];
+    let current = "";
+    for (let i = 0; i < words.length; i++) {
+      const test = current ? current + " " + words[i] : words[i];
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current);
+        current = words[i];
+      } else {
+        current = test;
+      }
+    }
+    if (current) lines.push(current);
+
+    if (lines.length <= 1) {
+      ctx.fillText(text, cx, cy, maxWidth);
+    } else {
+      const startY = cy - ((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, cx, startY + idx * lineHeight, maxWidth);
+      });
+    }
+  }
+
   function renderFrame(ctx, W, H, game, t, bgImg, bgReady) {
     const cfg = GAME_VIDEO_CONFIGS[game.id] || GAME_VIDEO_CONFIGS[1];
-    const dur = cfg.duration || 16;
+    const dur = cfg.duration || 22;
+    const animT = t / PACE_SCALE;
     ctx.clearRect(0, 0, W, H);
 
     // 1. Full-bleed Drakensberg Camping Photo with gentle Ken Burns zoom
@@ -1298,12 +1333,12 @@
     ctx.fillText(headerText, 38, 39);
 
     // Top-right 60s pill
-    const pulse = t > dur - 3.2 ? 1 + Math.sin(t * 10) * 0.05 : 1;
+    const pulse = t > dur - 4.2 ? 1 + Math.sin(t * 10) * 0.05 : 1;
     ctx.save();
     ctx.translate(W - 96, 39);
     ctx.scale(pulse, pulse);
     rrect(ctx, -72, -19, 144, 38, 19);
-    ctx.fillStyle = t > dur - 3.2 ? "rgba(234, 88, 12, 0.9)" : "rgba(15, 23, 42, 0.80)";
+    ctx.fillStyle = t > dur - 4.2 ? "rgba(234, 88, 12, 0.9)" : "rgba(15, 23, 42, 0.80)";
     ctx.fill();
     ctx.strokeStyle = "rgba(252, 211, 77, 0.55)";
     ctx.lineWidth = 1.5;
@@ -1322,17 +1357,17 @@
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // 2. Game-specific animation
+    // 2. Game-specific animation (paced cleanly to match full narration)
     const fn = RENDERERS[game.id] || RENDERERS[1];
-    fn(ctx, t);
+    fn(ctx, animT);
 
-    // 3. Lower-Third TV Subtitle Caption Bar
+    // 3. Lower-Third TV Subtitle Caption Bar (auto-wrapped so text never clips)
     let activeStep = cfg.steps[0];
     for (let i = 0; i < cfg.steps.length; i++) {
       if (t >= cfg.steps[i].at) activeStep = cfg.steps[i];
     }
 
-    rrect(ctx, 48, 438, W - 96, 80, 16);
+    rrect(ctx, 40, 434, W - 80, 88, 16);
     ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
     ctx.fill();
     ctx.strokeStyle = "rgba(252, 211, 77, 0.45)";
@@ -1343,11 +1378,11 @@
     ctx.font = "900 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(activeStep.label, W / 2, 460);
+    ctx.fillText(activeStep.label, W / 2, 454);
 
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "800 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-    ctx.fillText(activeStep.text, W / 2, 492);
+    ctx.font = "800 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    drawWrappedCaption(ctx, activeStep.text, W / 2, 489, W - 124, 24);
   }
 
   window.GAME_VIDEO_ENGINE = {
